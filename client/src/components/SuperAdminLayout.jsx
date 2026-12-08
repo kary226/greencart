@@ -121,7 +121,15 @@ const SuperAdminLayout = () => {
         (async () => {
             try {
                 const { data } = await axios.get('/api/staff/is-auth');
-                if (data.success) setStaffUser(data.staffUser);
+                if (!data.success) {
+                    // Pas de session valide : on ne montre PAS la coquille de
+                    // la console (menu, en-tête) à quelqu'un qui n'est pas
+                    // connecté. Le serveur refuse déjà toute donnée sans
+                    // token ; ceci évite juste d'afficher une console vide.
+                    navigate('/staff/login', { replace: true });
+                    return;
+                }
+                setStaffUser(data.staffUser);
 
                 // Les droits et le libellé viennent de /mes-droits, qui les
                 // sert depuis configs/roles.js. On ne les lit plus sur
@@ -134,11 +142,17 @@ const SuperAdminLayout = () => {
                 }
             } catch (error) {
                 console.error('Erreur chargement staff:', error);
+                // Token manquant, expiré ou compte suspendu : retour à la
+                // connexion plutôt qu'une console affichée à vide.
+                const statut = error?.response?.status;
+                if (statut === 401 || statut === 403) {
+                    navigate('/staff/login', { replace: true });
+                }
             } finally {
                 setChargement(false);
             }
         })();
-    }, [axios]);
+    }, [axios, navigate]);
 
     const menu = useMemo(
         () => menuPour(staffUser?.role, permissions),
@@ -206,6 +220,9 @@ const SuperAdminLayout = () => {
             </div>
         </div>
     );
+
+    // Session absente : rien à afficher pendant que la redirection part.
+    if (!chargement && !staffUser) return null;
 
     return (
         <div className="min-h-screen bg-gray-50">
