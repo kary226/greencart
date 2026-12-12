@@ -65,7 +65,7 @@ const ChatDetail = () => {
         try {
             const { data: authData } = await axios.get('/api/staff/is-auth');
             if (!authData.success || !['admin', 'assistant_shein'].includes(authData.staffUser?.role)) {
-                navigate('/staff/login');
+                navigate('/', { replace: true });
                 return;
             }
             setMoi(authData.staffUser);

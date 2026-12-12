@@ -27,7 +27,7 @@ const LivraisonDetail = () => {
             try {
                 const { data: authData } = await axios.get('/api/staff/is-auth');
                 if (!authData.success || authData.staffUser?.role !== 'livreur') {
-                    navigate('/staff/login');
+                    navigate('/', { replace: true });
                     return;
                 }
 

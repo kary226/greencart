@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom';
 import { useAppContext } from '../../context/AppContext';
 // Mêmes compteurs que la console : /api/console sert aussi le commerçant.
 import { useCompteurs } from '../../utils/useCompteurs';
 import {
-    LayoutDashboard, Store, Package, Wallet, Banknote, LogOut, Loader2, ShieldAlert, Tag, AlertTriangle, ShoppingBag
+    LayoutDashboard, Store, Package, Wallet, Banknote, LogOut, Loader2, Tag, AlertTriangle, ShoppingBag
 } from 'lucide-react';
 
 const NAV_LINKS = [
@@ -111,25 +111,9 @@ const CommercantLayout = () => {
         );
     }
 
-    if (authorized === false) {
-        return (
-            <div className="min-h-screen flex items-center justify-center bg-ink-50 px-4">
-                <div className="text-center max-w-sm">
-                    <ShieldAlert size={44} className="text-ramses-600 mx-auto mb-3" />
-                    <h1 className="text-lg font-bold text-ink-900">Accès refusé</h1>
-                    <p className="text-sm text-ink-500 mt-1 mb-5">
-                        Cette page est réservée aux comptes commerçant.
-                    </p>
-                    <button
-                        onClick={() => navigate('/staff/login')}
-                        className="px-4 py-2 bg-ramses-600 text-white rounded-xl text-sm font-medium hover:bg-ramses-700 transition"
-                    >
-                        Aller à la connexion
-                    </button>
-                </div>
-            </div>
-        );
-    }
+    // Pas connecté, ou pas commerçant : accueil public, sans écran qui
+    // révèle l'existence d'un espace réservé ni d'une page de connexion.
+    if (authorized === false) return <Navigate to="/" replace />;
 
     return (
         <div className="min-h-screen bg-ink-50">

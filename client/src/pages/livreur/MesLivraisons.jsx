@@ -43,13 +43,13 @@ const MesLivraisons = () => {
             try {
                 const { data } = await axios.get('/api/staff/is-auth');
                 if (!data.success || data.staffUser?.role !== 'livreur') {
-                    navigate('/staff/login'); return;
+                    navigate('/', { replace: true }); return;
                 }
                 setMoi(data.staffUser);
                 await refresh();
             } catch (e) {
                 toast.error(e.response?.data?.message || e.message);
-                if (e.response?.status === 401) navigate('/staff/login');
+                if (e.response?.status === 401) navigate('/', { replace: true });
             } finally { setLoading(false); }
         };
         load();

@@ -46,7 +46,7 @@ const Conversations = () => {
         try {
             const { data: authData } = await axios.get('/api/staff/is-auth');
             if (!authData.success || !['admin', 'assistant_shein'].includes(authData.staffUser?.role)) {
-                navigate('/staff/login');
+                navigate('/', { replace: true });
                 return;
             }
             setMoi(authData.staffUser);
@@ -67,7 +67,7 @@ const Conversations = () => {
             }
         } catch (error) {
             toast.error(error.response?.data?.message || error.message);
-            if (error.response?.status === 401) navigate('/staff/login');
+            if (error.response?.status === 401) navigate('/', { replace: true });
         } finally {
             setLoading(false);
         }

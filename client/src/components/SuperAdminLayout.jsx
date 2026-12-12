@@ -122,11 +122,11 @@ const SuperAdminLayout = () => {
             try {
                 const { data } = await axios.get('/api/staff/is-auth');
                 if (!data.success) {
-                    // Pas de session valide : on ne montre PAS la coquille de
-                    // la console (menu, en-tête) à quelqu'un qui n'est pas
-                    // connecté. Le serveur refuse déjà toute donnée sans
-                    // token ; ceci évite juste d'afficher une console vide.
-                    navigate('/staff/login', { replace: true });
+                    // Pas de session valide : on ne montre ni la console ni
+                    // la page de connexion. Qui n'a pas tapé /staff/login
+                    // atterrit sur l'accueil public, sans rien apprendre de
+                    // l'existence de l'espace staff.
+                    navigate('/', { replace: true });
                     return;
                 }
                 setStaffUser(data.staffUser);
@@ -142,11 +142,11 @@ const SuperAdminLayout = () => {
                 }
             } catch (error) {
                 console.error('Erreur chargement staff:', error);
-                // Token manquant, expiré ou compte suspendu : retour à la
-                // connexion plutôt qu'une console affichée à vide.
+                // Token manquant, expiré, révoqué ou compte suspendu :
+                // retour à l'accueil public.
                 const statut = error?.response?.status;
                 if (statut === 401 || statut === 403) {
-                    navigate('/staff/login', { replace: true });
+                    navigate('/', { replace: true });
                 }
             } finally {
                 setChargement(false);
