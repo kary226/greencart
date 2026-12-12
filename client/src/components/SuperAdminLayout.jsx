@@ -221,8 +221,19 @@ const SuperAdminLayout = () => {
         </div>
     );
 
+    // Tant qu'on ne sait pas si la session est valide, on n'affiche pas le
+    // cadre de la console (menu, en-tête) : un visiteur non connecté ne doit
+    // pas l'entrevoir avant d'être renvoyé vers la connexion.
+    if (chargement) {
+        return (
+            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+                <div className="h-8 w-8 rounded-full border-2 border-gray-300 border-t-gray-600 animate-spin" />
+            </div>
+        );
+    }
+
     // Session absente : rien à afficher pendant que la redirection part.
-    if (!chargement && !staffUser) return null;
+    if (!staffUser) return null;
 
     return (
         <div className="min-h-screen bg-gray-50">
