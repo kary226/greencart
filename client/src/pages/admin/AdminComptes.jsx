@@ -7,7 +7,7 @@ import SupprimerCompteModal from './SupprimerCompteModal';
 import {
     UserPlus, Mail, Clock, ShieldAlert,
     Ban, RotateCcw, Loader2, Send, ChevronLeft, ChevronRight,
-    Search, X, Trash2
+    Search, X, Trash2, LogOut
 } from 'lucide-react';
 
 // [RAMCI §3, §16] Liste de SECOURS uniquement.
@@ -204,6 +204,27 @@ const AdminComptes = () => {
             if (data.success) {
                 toast.success('Statut mis à jour avec succès');
                 loadAll();
+            } else {
+                toast.error(data.message);
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || error.message);
+        }
+    };
+
+    // Déconnecte le compte de TOUS ses appareils, sans le suspendre : poste
+    // perdu, token soupçonné volé, départ. Le compte pourra se reconnecter
+    // (mot de passe + code A2F) immédiatement après.
+    const handleRevoquerSessions = async (compte) => {
+        if (!window.confirm(
+            `Déconnecter ${compte.nom} (${compte.email}) de tous ses appareils ?\n\n` +
+            `Ses sessions en cours seront coupées immédiatement. Le compte reste actif et pourra se reconnecter.`
+        )) return;
+
+        try {
+            const { data } = await axios.post(`/api/staff/comptes/${compte._id}/revoquer-sessions`);
+            if (data.success) {
+                toast.success(data.message);
             } else {
                 toast.error(data.message);
             }
@@ -457,6 +478,14 @@ const AdminComptes = () => {
                                                     </td>
                                                     <td className="px-5 py-3 text-right">
                                                         <div className="flex items-center justify-end gap-1">
+                                                            <button
+                                                                disabled={estMoi}
+                                                                onClick={() => handleRevoquerSessions(c)}
+                                                                title="Déconnecter de tous les appareils"
+                                                                className="p-1.5 rounded-lg text-ink-400 hover:text-ink-700 hover:bg-ink-100 transition disabled:opacity-30 disabled:cursor-not-allowed"
+                                                            >
+                                                                <LogOut size={16} />
+                                                            </button>
                                                             <button
                                                                 disabled={estMoi}
                                                                 onClick={() => handleToggleStatus(c)}

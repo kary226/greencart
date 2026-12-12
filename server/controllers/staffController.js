@@ -16,7 +16,12 @@ import {
     invaliderCacheBoutiquesSuspendues,
 } from '../services/boutiqueService.js';
 import { sendStaffInvitationEmail } from '../configs/email.js';
-import { TYPE_STAFF } from '../utils/jwtTypes.js';
+import { TYPE_STAFF, verifierType } from '../utils/jwtTypes.js';
+import {
+    signerTokenStaff,
+    tokenStaffRevoque,
+    revoquerSessionsStaff,
+} from '../utils/sessionStaff.js';
 import { journaliser } from '../services/journalService.js';
 
 // [FIX] Cette liste était recopiée à la main ici, séparément de la vraie
@@ -237,7 +242,7 @@ export const activateAccount = async (req, res) => {
         invitation.utilisee = true;
         await invitation.save();
 
-        const jwtToken = jwt.sign({ id: staffUser._id, typ: TYPE_STAFF }, process.env.JWT_SECRET, { expiresIn: '7d' });
+        const jwtToken = signerTokenStaff(staffUser);
         setStaffTokenCookie(res, jwtToken);
 
         // otpauthUrl n'est renvoyé qu'ICI, une seule fois, pour générer le
@@ -291,7 +296,7 @@ export const staffLogin = async (req, res) => {
         staffUser.derniereConnexion = new Date();
         await staffUser.save();
 
-        const jwtToken = jwt.sign({ id: staffUser._id, typ: TYPE_STAFF }, process.env.JWT_SECRET, { expiresIn: '7d' });
+        const jwtToken = signerTokenStaff(staffUser);
         setStaffTokenCookie(res, jwtToken);
 
         return res.status(200).json({
@@ -325,6 +330,29 @@ export const isStaffAuth = async (req, res) => {
 // ------------------------------------------------------------------ //
 export const staffLogout = async (req, res) => {
     try {
+        // Effacer le cookie ne suffit pas : une copie du token resterait
+        // valide jusqu'à 7 jours. On révoque donc aussi côté serveur — ce
+        // qui déconnecte le compte sur TOUS ses appareils (un seul compteur
+        // par compte). Un token déjà périmé, invalide ou déjà révoqué ne
+        // déclenche rien : il ne peut pas provoquer de déconnexions en boucle.
+        const token = req.cookies?.staffToken
+            || (req.headers.authorization?.startsWith('Bearer ')
+                ? req.headers.authorization.split(' ')[1]
+                : null);
+        if (token) {
+            try {
+                const decode = jwt.verify(token, process.env.JWT_SECRET);
+                if (decode?.id && verifierType(decode, TYPE_STAFF)) {
+                    const compte = await StaffUser.findById(decode.id).select('tokenVersion');
+                    if (compte && !tokenStaffRevoque(decode, compte)) {
+                        await revoquerSessionsStaff(compte._id);
+                    }
+                }
+            } catch (_) {
+                // Token invalide ou expiré : rien à révoquer, on déconnecte quand même.
+            }
+        }
+
         res.clearCookie('staffToken', getStaffCookieOptions());
         return res.status(200).json({ success: true, message: 'Déconnexion réussie' });
     } catch (error) {
@@ -401,6 +429,11 @@ export const updateStaffStatus = async (req, res) => {
         }
 
         staffUser.statut = statut;
+        // Suspendre invalide aussi les sessions déjà ouvertes : sans cela, un
+        // token volé redeviendrait utilisable dès la réactivation du compte.
+        if (statut === 'suspendu') {
+            staffUser.tokenVersion = (staffUser.tokenVersion ?? 0) + 1;
+        }
         await staffUser.save();
 
         // Suspendre le compte d'un commerçant retire aussi ses articles du
@@ -432,6 +465,52 @@ export const updateStaffStatus = async (req, res) => {
         });
     } catch (error) {
         console.error('Erreur updateStaffStatus:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// ------------------------------------------------------------------ //
+// POST /api/staff/comptes/:id/revoquer-sessions — Admin uniquement
+// Déconnecte un compte de TOUS ses appareils, tout de suite, sans le
+// suspendre : pour un poste perdu, un token soupçonné volé, un départ.
+// ------------------------------------------------------------------ //
+export const revokeStaffSessions = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!/^[a-f\d]{24}$/i.test(id)) {
+            return res.status(400).json({ success: false, message: 'Identifiant invalide' });
+        }
+
+        const staffUser = await StaffUser.findById(id).select('email nom');
+        if (!staffUser) {
+            return res.status(404).json({ success: false, message: 'Compte introuvable' });
+        }
+
+        await revoquerSessionsStaff(staffUser._id);
+
+        await journaliser({
+            acteur: {
+                id: req.staffUser._id,
+                nom: req.staffUser.nom,
+                role: req.staffUser.role,
+            },
+            action: 'staff.revocation_sessions',
+            cible: {
+                id: staffUser._id,
+                libelle: staffUser.email,
+            },
+            note: id === req.staffUser._id.toString()
+                ? 'Révocation de ses propres sessions'
+                : 'Toutes les sessions du compte révoquées',
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: 'Sessions révoquées : le compte devra se reconnecter',
+        });
+    } catch (error) {
+        console.error('Erreur revokeStaffSessions:', error.message);
         res.status(500).json({ success: false, message: error.message });
     }
 };

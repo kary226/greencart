@@ -65,6 +65,12 @@ const staffUserSchema = new mongoose.Schema({
         type: Date,
         default: null,
     },
+    // Compteur de révocation des sessions (voir utils/sessionStaff.js).
+    // Incrémenté, il invalide d'un coup tous les tokens déjà émis pour ce compte.
+    tokenVersion: {
+        type: Number,
+        default: 0,
+    },
     // [PHASE 1] Permissions sur mesure (optionnel)
     // Si ce champ est rempli, il écrase les permissions du rôle.
     // Sinon, elles sont chargées depuis RolePermission.

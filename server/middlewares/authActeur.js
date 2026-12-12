@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import StaffUser from '../models/StaffUser.js';
 import { TYPE_STAFF, TYPE_VENDEUR, verifierType } from '../utils/jwtTypes.js';
+import { tokenStaffRevoque } from '../utils/sessionStaff.js';
 import { erreurAuthentification, erreurAcces } from '../utils/AppError.js';
 
 // Point d'entrée unique pour les espaces d'administration.
@@ -93,7 +94,7 @@ const authActeur = async (req, res, next) => {
                 const decode = jwt.verify(jetonStaff, process.env.JWT_SECRET);
                 if (decode?.id && verifierType(decode, TYPE_STAFF)) {
                     const staffUser = await StaffUser.findById(decode.id).select('-password -totpSecret');
-                    if (staffUser && staffUser.statut === 'actif') {
+                    if (staffUser && staffUser.statut === 'actif' && !tokenStaffRevoque(decode, staffUser)) {
                         req.staffUser = staffUser;          // compatibilité
                         req.acteur = acteurDepuisStaff(staffUser);
                         return next();

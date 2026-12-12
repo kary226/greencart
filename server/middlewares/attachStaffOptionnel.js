@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import StaffUser from '../models/StaffUser.js';
 import { TYPE_STAFF, verifierType } from '../utils/jwtTypes.js';
+import { tokenStaffRevoque } from '../utils/sessionStaff.js';
 
 // Authentification staff OPTIONNELLE, pour les routes publiques qui doivent
 // se comporter différemment quand c'est le staff qui regarde.
@@ -22,7 +23,7 @@ const attachStaffOptionnel = async (req, res, next) => {
         if (!tokenDecode?.id || !verifierType(tokenDecode, TYPE_STAFF)) return next();
 
         const staffUser = await StaffUser.findById(tokenDecode.id).select('-password -totpSecret');
-        if (staffUser && staffUser.statut === 'actif') {
+        if (staffUser && staffUser.statut === 'actif' && !tokenStaffRevoque(tokenDecode, staffUser)) {
             req.staffUser = staffUser;
             // La réponse dépend désormais de la session : elle ne doit plus
             // atterrir dans un cache partagé (edge Vercel, proxy).

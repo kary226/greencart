@@ -64,6 +64,7 @@ const journalActionSchema = new mongoose.Schema({
             'staff.role',
             'staff.suppression',
             'staff.invitation',
+            'staff.revocation_sessions',
             'boutique.statut',
             'boutique.autorisations',
             // [CORRECTIF AUDIT — 23 août 2026] Actions des Phases 2, 4, 5 et 6

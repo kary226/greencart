@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import StaffUser from '../models/StaffUser.js';
 import { TYPE_STAFF, verifierType } from '../utils/jwtTypes.js';
 import { loadPermissions } from './permission.js';
+import { tokenStaffRevoque } from '../utils/sessionStaff.js';
 
 /**
  * Middleware d'authentification pour les comptes staff.
@@ -54,6 +55,16 @@ const authStaff = async (req, res, next) => {
             return res.status(401).json({
                 success: false,
                 message: 'Non authentifié - Compte introuvable'
+            });
+        }
+
+        // Session révoquée (déconnexion, révocation par un admin, suspension) :
+        // le token est authentique et non expiré, mais émis avant la
+        // dernière révocation du compte.
+        if (tokenStaffRevoque(tokenDecode, staffUser)) {
+            return res.status(401).json({
+                success: false,
+                message: 'Session révoquée - Veuillez vous reconnecter'
             });
         }
 
