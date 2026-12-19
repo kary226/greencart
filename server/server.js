@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import compression from 'compression';
 import mongoSanitize from 'express-mongo-sanitize';
 import connectDB from './configs/db.js';
+import { demarrerSyncAutomatique } from './services/airtableSync.js';
 import connectCloudinary from './configs/cloudinary.js';
 import 'dotenv/config';
 import { handleJekoWebhook } from './controllers/jekoController.js';
@@ -203,6 +204,8 @@ app.use((err, req, res, next) => {
 app.listen(port, () => {
     console.log(`🚀 Server is running on http://localhost:${port}`);
     console.log(`📊 Admin routes mounted on /api/admin`);
+    // Filet de sécurité Airtable : répare suppressions, doublons et lignes effacées à la main.
+    demarrerSyncAutomatique();
 });
 
 export default app;

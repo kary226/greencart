@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import { Save, Loader2, Shield, CreditCard, Package, Settings as SettingsIcon } from 'lucide-react';
+import AirtableSyncCard from './AirtableSyncCard';
 
 const Settings = () => {
     const { axios } = useAppContext();
@@ -291,6 +292,9 @@ const Settings = () => {
                         ))}
                     </div>
                 </div>
+
+                {/* Synchronisation Airtable : état du dernier passage + bouton */}
+                <AirtableSyncCard />
 
                 {/* Politique de retour */}
                 <div className="bg-white rounded-2xl border border-gray-200 p-6">

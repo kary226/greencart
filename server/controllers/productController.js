@@ -20,7 +20,7 @@ import {
     estArticlePlateforme,
     appliquerVerrouillagePlateforme,
 } from "../services/productService.js";
-import { syncProductToAirtable, deleteProductFromAirtable, resyncAllProducts } from "../services/airtableSync.js";
+import { syncProductToAirtable, deleteProductFromAirtable, resyncAllProducts, resumerRapport } from "../services/airtableSync.js";
 
 /**
  * Extrait le public_id Cloudinary d'une secure_url, pour pouvoir supprimer
@@ -1266,11 +1266,14 @@ export const syncAirtable = async (req, res) => {
             ? req.staffUser.boutiqueId
             : null;
 
-        const result = await resyncAllProducts(boutiqueId);
+        const rapport = await resyncAllProducts(boutiqueId, { declencheur: 'manuel' });
         res.json({
             success: true,
-            message: `${result.total} produit(s) synchronisé(s) avec Airtable.`,
-            total: result.total,
+            message: resumerRapport(rapport),
+            total: rapport.total,
+            // Détail : lignes ajoutées / mises à jour / retirées, colonnes absentes d'Airtable,
+            // produits en échec… (affiché dans Paramètres).
+            rapport,
         });
     } catch (error) {
         console.error('❌ Erreur syncAirtable:', error.message);
