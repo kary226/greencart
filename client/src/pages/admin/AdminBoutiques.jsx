@@ -133,25 +133,6 @@ const AdminBoutiques = () => {
         }
     };
 
-    // Droit d'ajouter des articles, accordé boutique par boutique. Par
-    // défaut fermé : c'est l'admin qui ouvre, jamais l'inverse.
-    const basculerCreation = async (boutique) => {
-        const actif = !boutique.peutCreerProduits;
-        try {
-            const { data } = await axios.patch(`/api/boutiques/${boutique._id}/autorisations`, {
-                peutCreerProduits: actif,
-            });
-            if (data.success) {
-                toast.success(data.message);
-                charger();
-            } else {
-                toast.error(data.message);
-            }
-        } catch (error) {
-            toast.error(error.response?.data?.message || error.message);
-        }
-    };
-
     const reactiver = async (boutique) => {
         if (!window.confirm(`Réactiver « ${boutique.nom} » ? Ses articles reviendront dans le catalogue.`)) return;
         await changerStatut(boutique, 'active');
@@ -311,7 +292,6 @@ const AdminBoutiques = () => {
                                         <th className="px-5 py-2.5">Commerçant</th>
                                         <th className="px-5 py-2.5">Statut</th>
                                         <th className="px-5 py-2.5">Articles</th>
-                                        <th className="px-5 py-2.5">Ajout d'articles</th>
                                         <th className="px-5 py-2.5">Portefeuille</th>
                                         <th className="px-5 py-2.5"></th>
                                     </tr>
@@ -355,24 +335,6 @@ const AdminBoutiques = () => {
                                             <td className="px-5 py-3 text-ink-600">
                                                 {b.produitsEnLigne}
                                                 <span className="text-ink-400"> / {b.nombreProduits}</span>
-                                            </td>
-                                            <td className="px-5 py-3">
-                                                <button
-                                                    type="button"
-                                                    role="switch"
-                                                    aria-checked={Boolean(b.peutCreerProduits)}
-                                                    onClick={() => basculerCreation(b)}
-                                                    title={b.peutCreerProduits
-                                                        ? "Retirer le droit d'ajouter des articles"
-                                                        : "Autoriser ce commerçant à ajouter des articles"}
-                                                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${
-                                                        b.peutCreerProduits ? 'bg-ramses-600' : 'bg-ink-200'
-                                                    }`}
-                                                >
-                                                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
-                                                        b.peutCreerProduits ? 'translate-x-6' : 'translate-x-1'
-                                                    }`} />
-                                                </button>
                                             </td>
                                             <td className="px-5 py-3 text-ink-600">
                                                 {(b.soldeWallet || 0).toLocaleString('fr-FR')} FCFA

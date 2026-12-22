@@ -2,6 +2,8 @@ import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useAppContext } from "../context/AppContext";
 import { getPresetImageUrl } from "../utils/cloudinaryImage";
+import { useBoutiquesPubliques } from "../utils/useBoutiquesPubliques";
+import { Store } from "lucide-react";
 
 const LOW_STOCK_THRESHOLD = 5;
 
@@ -9,6 +11,10 @@ const ProductCard = ({ product }) => {
   const { addToWishlist, removeFromWishlist, currency, isInWishlist } = useAppContext();
   const [imgIdx, setImgIdx] = useState(0);
   const [imgLoaded, setImgLoaded] = useState(false);
+
+  // Boutique du produit, pour la mention « Vendu par ». Le hook doit rester
+  // avant le retour anticipé ci-dessous (ordre des Hooks).
+  const boutiques = useBoutiquesPubliques();
 
   // [FIX] Les Hooks doivent s'exécuter dans le même ordre à chaque rendu —
   // le useMemo ci-dessous doit rester AVANT ce retour anticipé, sinon React
@@ -64,6 +70,11 @@ const ProductCard = ({ product }) => {
   const hasMoreSizes = uniqueSizes.length > 3;
 
   const categorySlug = category?.slug || product.categorySlug || "all";
+
+  // Article attribué à une boutique : on en affiche le nom. Les articles de
+  // la plateforme (sans boutique) n'ont aucune mention.
+  const boutiqueId = product.boutiqueId?._id || product.boutiqueId;
+  const boutique = boutiqueId && boutiques ? boutiques.get(String(boutiqueId)) : null;
 
   // ✅ Déterminer quoi afficher
   const hasColors = uniqueColors.length > 0;
@@ -179,6 +190,20 @@ const ProductCard = ({ product }) => {
           </div>
         )}
       </Link>
+
+      {/* Vendu par — lien vers la vitrine de la boutique */}
+      {boutique && (
+        <Link
+          to={`/boutique/${boutique._id}`}
+          className="flex items-center gap-1.5 min-w-0 px-2 pb-3 -mt-1 text-[11px] leading-tight text-ink-400 hover:text-ramses-600 transition-colors"
+          aria-label={`Vendu par ${boutique.nom} — voir la boutique`}
+        >
+          <Store size={12} className="shrink-0" aria-hidden="true" />
+          <span className="truncate">
+            Vendu par <span className="font-semibold text-ink-700">{boutique.nom}</span>
+          </span>
+        </Link>
+      )}
     </div>
   );
 };

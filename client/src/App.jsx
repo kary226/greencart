@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import Navbar from './components/Navbar';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Home from './pages/Home';
 import { Toaster } from "react-hot-toast";
 import SonNotifications from "./components/SonNotifications";
@@ -85,10 +85,7 @@ const DashboardCommercant = lazy(() => import('./pages/commercant/Dashboard'));
 const Boutique = lazy(() => import('./pages/commercant/Boutique'));
 const Produits = lazy(() => import('./pages/commercant/Produits'));
 const Commandes = lazy(() => import('./pages/commercant/Commandes'));
-const ProduitForm = lazy(() => import('./pages/commercant/ProduitForm'));
-const CodesPromo = lazy(() => import('./pages/commercant/CodesPromo'));
-const Portefeuille = lazy(() => import('./pages/commercant/Portefeuille'));
-const DemandeRetrait = lazy(() => import('./pages/commercant/DemandeRetrait'));
+const Bannieres = lazy(() => import('./pages/commercant/Bannieres'));
 
 const MesLivraisons = lazy(() => import('./pages/livreur/MesLivraisons'));
 const LivraisonDetail = lazy(() => import('./pages/livreur/LivraisonDetail'));
@@ -305,11 +302,12 @@ const App = () => {
               <Route path='boutique' element={<Boutique />} />
               <Route path='produits' element={<Produits />} />
               <Route path='commandes' element={<Commandes />} />
-              <Route path='produits/ajouter' element={<ProduitForm />} />
-              <Route path='produits/editer/:id' element={<ProduitForm />} />
-              <Route path='codes-promo' element={<CodesPromo />} />
-              <Route path='portefeuille' element={<Portefeuille />} />
-              <Route path='retraits' element={<DemandeRetrait />} />
+              <Route path='bannieres' element={<Bannieres />} />
+              {/* Anciennes adresses (ajout d'article, codes promo, portefeuille,
+                  retraits) : ces écrans n'existent plus pour le commerçant.
+                  Un favori ou un lien ancien le ramène au tableau de bord
+                  au lieu d'une page blanche. */}
+              <Route path='*' element={<Navigate to='/commercant/dashboard' replace />} />
             </Route>
 
             {/* ─── Livreur ────────────────────────────────────────────── */}

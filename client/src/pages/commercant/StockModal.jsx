@@ -21,7 +21,17 @@ const StockModal = ({ product, onClose, onSaved }) => {
     const [stockSimple, setStockSimple] = useState(String(product.stock ?? 0));
     // Retrait manuel de la vente : utile quand il reste du stock théorique
     // mais que l'article ne peut pas être expédié.
-    const [enRupture, setEnRupture] = useState(!product.inStock);
+    //
+    // Case pré-cochée uniquement si l'article a été RETIRÉ volontairement
+    // (inStock false alors qu'il reste des quantités). Un article simplement
+    // tombé à 0 est aussi inStock false : le pré-cocher l'aurait laissé hors
+    // vente après un réassort, sauf à penser à décocher.
+    const [enRupture, setEnRupture] = useState(() => {
+        const totalActuel = (product.variants?.length || 0) > 0
+            ? product.variants.reduce((somme, v) => somme + (Number(v.stock) || 0), 0)
+            : Number(product.stock) || 0;
+        return !product.inStock && totalActuel > 0;
+    });
     const [enregistrement, setEnregistrement] = useState(false);
 
     const total = useMemo(() => {

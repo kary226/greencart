@@ -19,18 +19,18 @@ const TON_CLASSES = {
 const ONGLETS = [
     { key: 'toutes', label: 'Toutes' },
     { key: 'a_confirmer', label: 'À confirmer' },
-    { key: 'en_attente_validation', label: 'En attente de validation' },
-    { key: 'fonds_disponibles', label: 'Fonds disponibles' },
+    { key: 'en_cours', label: 'En cours' },
+    { key: 'livrees', label: 'Livrées' },
     { key: 'terminees', label: 'Annulées / retournées' },
 ];
 
-// Regroupe les 6 clés de statut serveur (a_confirmer, confirmee, livree,
-// validee, annulee, retournee) en catégories d'onglet lisibles.
+// Regroupe les 6 clés de statut serveur (a_confirmer, confirmee, validee,
+// livree, annulee, retournee) en catégories d'onglet lisibles.
 const appartientOnglet = (cle, onglet) => {
     if (onglet === 'toutes') return true;
     if (onglet === 'a_confirmer') return cle === 'a_confirmer';
-    if (onglet === 'en_attente_validation') return cle === 'confirmee';
-    if (onglet === 'fonds_disponibles') return cle === 'livree' || cle === 'validee';
+    if (onglet === 'en_cours') return cle === 'confirmee' || cle === 'validee';
+    if (onglet === 'livrees') return cle === 'livree';
     if (onglet === 'terminees') return cle === 'annulee' || cle === 'retournee';
     return true;
 };
@@ -52,13 +52,10 @@ const CommandeCard = ({ order, onConfirmer, confirmationEnCours }) => {
                     <p className="text-sm font-semibold text-ink-900">#{order.reference}</p>
                     <p className="text-xs text-ink-400 mt-0.5">
                         {new Date(order.dateCommande).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
-                        {' · '}{order.nombreArticles} article{order.nombreArticles > 1 ? 's' : ''}
+                        {' · '}{order.quantiteTotale} article{order.quantiteTotale > 1 ? 's' : ''}
                     </p>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-sm font-bold text-ink-900">
-                        {(order.montantBoutique || 0).toLocaleString('fr-FR')} FCFA
-                    </span>
                     <span className={`text-[10px] px-2.5 py-1 rounded-full font-medium whitespace-nowrap ${ton}`}>
                         {order.statut?.libelle || '—'}
                     </span>
@@ -84,14 +81,14 @@ const CommandeCard = ({ order, onConfirmer, confirmationEnCours }) => {
                                 <div className="min-w-0 flex-1">
                                     <p className="text-sm text-ink-800 truncate">{item.nom || 'Produit supprimé'}</p>
                                     <p className="text-xs text-ink-400">
-                                        {item.quantite} × {(item.prixUnitaire || 0).toLocaleString('fr-FR')} FCFA · {item.availabilityStatus === 'unavailable' ? 'Indisponible' : item.availabilityStatus === 'available' ? 'Disponible' : 'À vérifier'}
+                                        Quantité : {item.quantite} · {item.availabilityStatus === 'unavailable' ? 'Indisponible' : item.availabilityStatus === 'available' ? 'Disponible' : 'À vérifier'}
                                         {(item.couleur || item.taille) && (
                                             <> · {[item.couleur, item.taille].filter(Boolean).join(' / ')}</>
                                         )}
                                     </p>
                                 </div>
                                 <span className="text-sm font-semibold text-ink-800 shrink-0">
-                                    {((item.prixUnitaire || 0) * (item.quantite || 0)).toLocaleString('fr-FR')} FCFA
+                                    × {item.quantite}
                                 </span>
                             </li>
                         ))}
@@ -105,7 +102,7 @@ const CommandeCard = ({ order, onConfirmer, confirmationEnCours }) => {
                                 className="flex items-center justify-center gap-2 bg-ramses-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-ramses-700 transition disabled:opacity-50"
                             >
                                 {confirmationEnCours === order._id ? <Loader2 size={16} className="animate-spin" /> : <PackageCheck size={16} />}
-                                Tout est disponible — mettre de côté
+                                Tout est disponible en boutique — mettre de côté
                             </button>
                             <button
                                 onClick={() => { const raw = window.prompt('Numéro(s) des articles indisponibles, séparés par des virgules (1,2...)'); if (raw) onConfirmer(order, raw.split(',').map(x => parseInt(x.trim(),10)).filter(Number.isInteger)); }}
@@ -117,7 +114,7 @@ const CommandeCard = ({ order, onConfirmer, confirmationEnCours }) => {
                         </div>
                     )}
                     {order.statut?.cle === 'confirmee' && (
-                        <p className="text-xs text-warn-500">Confirmée de ton côté — en attente de validation par l'équipe RAMCI.</p>
+                        <p className="text-xs text-warn-500">Vous avez confirmé — en attente de validation par l'équipe RAMCI.</p>
                     )}
                     {order.statut?.cle === 'retournee' && (
                         <p className={`text-xs ${order.retourEtat === 'endommage' ? 'text-red-500' : 'text-ok-500'}`}>
@@ -147,9 +144,9 @@ const Commandes = () => {
     const charger = async () => {
         setLoading(true);
         try {
-            const { data } = await axios.get('/api/order/commercant/mes-ventes');
+            const { data } = await axios.get('/api/commercant/commandes');
             if (data.success) {
-                setOrders(data.orders || []);
+                setOrders(data.commandes || []);
             } else {
                 toast.error(data.message);
             }
@@ -190,12 +187,12 @@ const Commandes = () => {
     }, [orders, onglet, recherche]);
 
     const compteurs = useMemo(() => {
-        const c = { toutes: orders.length, a_confirmer: 0, en_attente_validation: 0, fonds_disponibles: 0, terminees: 0 };
+        const c = { toutes: orders.length, a_confirmer: 0, en_cours: 0, livrees: 0, terminees: 0 };
         orders.forEach((o) => {
             const cle = o.statut?.cle;
             if (cle === 'a_confirmer') c.a_confirmer += 1;
-            else if (cle === 'confirmee') c.en_attente_validation += 1;
-            else if (cle === 'livree' || cle === 'validee') c.fonds_disponibles += 1;
+            else if (cle === 'confirmee' || cle === 'validee') c.en_cours += 1;
+            else if (cle === 'livree') c.livrees += 1;
             else c.terminees += 1;
         });
         return c;

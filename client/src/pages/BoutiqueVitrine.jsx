@@ -2,17 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import ProductCard from '../components/ProductCard';
+import BoutiqueBannieres from '../components/BoutiqueBannieres';
 import SEO from '../components/SEO';
 import { getPresetImageUrl } from '../utils/cloudinaryImage';
 import { Store, MapPin, PackageSearch, ChevronLeft } from 'lucide-react';
 
 // Vitrine publique d'une boutique : son identité, puis tous ses articles.
 //
-// Parti pris : la page appartient au CATALOGUE, pas à la marque de la
-// boutique. L'en-tête reste donc sobre (pas de bannière ni de couleur
-// d'accent propre au commerçant) et la grille est exactement celle des
-// autres listes du site — un client qui arrive ici depuis une fiche produit
-// ne doit pas avoir l'impression d'avoir changé de site.
+// Parti pris : la page appartient au CATALOGUE. L'en-tête reste sobre (pas de
+// couleur d'accent propre au commerçant) et la grille est exactement celle
+// des autres listes du site — un client qui arrive ici depuis une fiche
+// produit ne doit pas avoir l'impression d'avoir changé de site.
+//
+// Le commerçant s'exprime uniquement par ses BANNIÈRES, posées à trois
+// endroits : en haut sous l'en-tête, au milieu de la grille, en bas.
 
 const Squelette = () => (
     <div className="max-w-7xl mx-auto pt-6 pb-12">
@@ -40,6 +43,7 @@ const BoutiqueVitrine = () => {
     const [chargement, setChargement] = useState(true);
     const [introuvable, setIntrouvable] = useState(false);
     const [descriptionDepliee, setDescriptionDepliee] = useState(false);
+    const [bannieres, setBannieres] = useState([]);
 
     useEffect(() => {
         let annule = false;
@@ -63,6 +67,22 @@ const BoutiqueVitrine = () => {
             }
         })();
 
+        return () => { annule = true; };
+    }, [axios, id]);
+
+    // Bannières : un confort, jamais bloquant. Si l'appel échoue, la vitrine
+    // s'affiche simplement sans elles.
+    useEffect(() => {
+        let annule = false;
+        setBannieres([]);
+        (async () => {
+            try {
+                const { data } = await axios.get(`/api/commercant/vitrine/${id}/bannieres`);
+                if (!annule && data.success) setBannieres(data.bannieres || []);
+            } catch {
+                /* vitrine sans bannières */
+            }
+        })();
         return () => { annule = true; };
     }, [axios, id]);
 
@@ -96,6 +116,20 @@ const BoutiqueVitrine = () => {
         .filter(Boolean);
     const zonesAffichees = zones.slice(0, 3);
     const zonesRestantes = zones.length - zonesAffichees.length;
+
+    const bannieresDe = (emplacement) => bannieres.filter((b) => b.emplacement === emplacement);
+    const bannieresHaut = bannieresDe('haut');
+    const bannieresMilieu = bannieresDe('milieu');
+    const bannieresBas = bannieresDe('bas');
+
+    // La bannière « milieu » s'insère entre deux rangées d'articles. Sur une
+    // petite boutique elle n'aurait plus de milieu : elle passe alors en bas.
+    const COUPURE = 6;
+    const grilleHaute = bannieresMilieu.length > 0 && produits.length > COUPURE ? produits.slice(0, COUPURE) : produits;
+    const grilleBasse = bannieresMilieu.length > 0 && produits.length > COUPURE ? produits.slice(COUPURE) : [];
+    const bannieresFin = bannieresMilieu.length > 0 && produits.length <= COUPURE
+        ? [...bannieresMilieu, ...bannieresBas]
+        : bannieresBas;
 
     const description = boutique.description?.trim();
     const descriptionLongue = (description?.length || 0) > 160;
@@ -189,6 +223,8 @@ const BoutiqueVitrine = () => {
                     )}
                 </header>
 
+                <BoutiqueBannieres bannieres={bannieresHaut} className="mb-6" />
+
                 {produits.length === 0 ? (
                     <div className="text-center py-16 px-6">
                         <div className="w-16 h-16 rounded-full bg-ink-50 flex items-center justify-center mx-auto mb-4">
@@ -201,12 +237,27 @@ const BoutiqueVitrine = () => {
                         <Link to="/products" className="rs-btn rs-btn--secondary">Voir tous les articles</Link>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-5">
-                        {produits.map((product) => (
-                            <ProductCard key={product._id} product={product} />
-                        ))}
-                    </div>
+                    <>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-5">
+                            {grilleHaute.map((product) => (
+                                <ProductCard key={product._id} product={product} />
+                            ))}
+                        </div>
+
+                        {grilleBasse.length > 0 && (
+                            <>
+                                <BoutiqueBannieres bannieres={bannieresMilieu} className="my-6" />
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-5">
+                                    {grilleBasse.map((product) => (
+                                        <ProductCard key={product._id} product={product} />
+                                    ))}
+                                </div>
+                            </>
+                        )}
+                    </>
                 )}
+
+                <BoutiqueBannieres bannieres={bannieresFin} className="mt-8" />
             </div>
         </>
     );

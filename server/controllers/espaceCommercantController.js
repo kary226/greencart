@@ -1,0 +1,491 @@
+import mongoose from 'mongoose';
+import { v2 as cloudinary } from 'cloudinary';
+import Order from '../models/Order.js';
+import Product from '../models/Product.js';
+import Boutique from '../models/Boutique.js';
+import BoutiqueBanniere from '../models/BoutiqueBanniere.js';
+import { assainirTexte } from '../utils/assainir.js';
+import { getIdsBoutiquesSuspendues } from '../services/boutiqueService.js';
+
+// ══════════════════════════════════════════════════════════════════════
+//  ESPACE COMMERÇANT — version « stock en boutique »
+//
+//  Le commerçant ne vend pas depuis ce site : il y met en ligne le stock
+//  qu'il a déjà en boutique physique. Son espace se résume donc à :
+//    - suivre ce qui s'est vendu EN QUANTITÉS (jamais en montants),
+//    - confirmer qu'il a bien les articles commandés,
+//    - garder ses quantités à jour,
+//    - animer sa vitrine avec des bannières.
+//
+//  Aucun prix, aucun montant, aucun portefeuille ne sort de ce fichier.
+// ══════════════════════════════════════════════════════════════════════
+
+const MAX_BANNIERES = 6;
+const SEUIL_STOCK_BAS = 5;
+const EMPLACEMENTS = ['haut', 'milieu', 'bas'];
+
+// Une commande annulée ou retournée n'est pas une vente : on ne la compte pas
+// dans les quantités vendues.
+const STATUTS_NON_VENDUS = ['Cancelled', 'Returned'];
+
+const boutiqueDuCommercant = (req) => req.staffUser?.boutiqueId || null;
+
+// ── Statut tel qu'un commerçant doit le lire ──────────────────────────────
+// Même logique que le circuit de confirmation côté commandes, mais sans
+// aucune mention d'argent : « fonds disponibles » n'a pas de sens ici.
+const statutCommercant = (order, aConfirme) => {
+    if (order.status === 'Cancelled') {
+        return { cle: 'annulee', libelle: 'Annulée', ton: 'neutre' };
+    }
+    if (order.status === 'Returned') {
+        return order.retourEtat === 'endommage'
+            ? { cle: 'retournee', libelle: 'Retournée — article endommagé', ton: 'neutre' }
+            : { cle: 'retournee', libelle: 'Retournée — remise en stock', ton: 'neutre' };
+    }
+    if (!aConfirme) {
+        return { cle: 'a_confirmer', libelle: 'À confirmer', ton: 'action' };
+    }
+    if (order.status === 'Delivered') {
+        return { cle: 'livree', libelle: 'Livrée', ton: 'succes' };
+    }
+    if (!order.confirmeParAdminLe) {
+        return { cle: 'confirmee', libelle: 'Confirmée — en cours de validation', ton: 'attente' };
+    }
+    return { cle: 'validee', libelle: 'Validée — en préparation', ton: 'succes' };
+};
+
+const aConfirmeCetteBoutique = (order, boutiqueId) =>
+    (order.confirmationsBoutiques || []).some(
+        (c) => c.boutiqueId?.toString() === boutiqueId.toString()
+    );
+
+const stockTotalProduit = (p) => {
+    if (Array.isArray(p.variants) && p.variants.length > 0) {
+        return p.variants.reduce((somme, v) => somme + (Number(v.stock) || 0), 0);
+    }
+    return Number(p.stock) || 0;
+};
+
+// ── GET /api/commercant/tableau-de-bord ───────────────────────────────────
+export const getMonTableauDeBord = async (req, res) => {
+    try {
+        const boutiqueId = boutiqueDuCommercant(req);
+        if (!boutiqueId) {
+            return res.status(400).json({ success: false, message: 'Aucune boutique associée à ce compte' });
+        }
+        const idStr = boutiqueId.toString();
+
+        const [orders, produits] = await Promise.all([
+            Order.find({
+                'items.boutiqueId': boutiqueId,
+                status: { $ne: 'pending_payment' },
+            })
+                .select('items.boutiqueId items.product items.name items.image items.quantity status confirmationsBoutiques createdAt')
+                .sort({ createdAt: -1 })
+                .limit(1000)
+                .lean(),
+            Product.find({ boutiqueId, isArchived: { $ne: true } })
+                .select('name image stock variants inStock')
+                .lean(),
+        ]);
+
+        // 7 derniers jours, du plus ancien au plus récent.
+        const jours = [];
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date();
+            d.setUTCDate(d.getUTCDate() - i);
+            jours.push(d.toISOString().slice(0, 10));
+        }
+        const parJour = Object.fromEntries(jours.map((j) => [j, 0]));
+
+        const maintenant = Date.now();
+        const il7j = maintenant - 7 * 24 * 3600 * 1000;
+        const il30j = maintenant - 30 * 24 * 3600 * 1000;
+
+        let vendusTotal = 0;
+        let vendus7j = 0;
+        let vendus30j = 0;
+        let aConfirmer = 0;
+        let commandesActives = 0;
+        const parProduit = new Map();
+
+        for (const order of orders) {
+            if (STATUTS_NON_VENDUS.includes(order.status)) continue;
+            commandesActives += 1;
+
+            const mesLignes = (order.items || []).filter((it) => it.boutiqueId?.toString() === idStr);
+            if (mesLignes.length === 0) continue;
+
+            if (!aConfirmeCetteBoutique(order, boutiqueId)) aConfirmer += 1;
+
+            const quantiteCommande = mesLignes.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+            const date = new Date(order.createdAt);
+            const t = date.getTime();
+
+            vendusTotal += quantiteCommande;
+            if (t >= il30j) vendus30j += quantiteCommande;
+            if (t >= il7j) vendus7j += quantiteCommande;
+
+            const cle = date.toISOString().slice(0, 10);
+            if (cle in parJour) parJour[cle] += quantiteCommande;
+
+            for (const it of mesLignes) {
+                const idProduit = (it.product || it.name || '').toString();
+                if (!idProduit) continue;
+                const courant = parProduit.get(idProduit) || { nom: it.name || 'Article', image: it.image || null, quantite: 0 };
+                courant.quantite += Number(it.quantity) || 0;
+                parProduit.set(idProduit, courant);
+            }
+        }
+
+        const topProduits = [...parProduit.values()]
+            .sort((a, b) => b.quantite - a.quantite)
+            .slice(0, 5);
+
+        // Alertes de stock : ce que le commerçant doit réapprovisionner (ou
+        // retirer) en premier. Les articles volontairement retirés de la vente
+        // (inStock false) sont comptés à part : ce n'est pas une alerte.
+        let enRupture = 0;
+        let stockBas = 0;
+        let retiresDeLaVente = 0;
+        const alertes = [];
+        for (const p of produits) {
+            const total = stockTotalProduit(p);
+            if (!p.inStock && total > 0) {
+                retiresDeLaVente += 1;
+                continue;
+            }
+            if (total === 0) {
+                enRupture += 1;
+                alertes.push({ _id: p._id, nom: p.name, image: p.image?.[0] || null, stock: 0 });
+            } else if (total <= SEUIL_STOCK_BAS) {
+                stockBas += 1;
+                alertes.push({ _id: p._id, nom: p.name, image: p.image?.[0] || null, stock: total });
+            }
+        }
+        alertes.sort((a, b) => a.stock - b.stock);
+
+        return res.json({
+            success: true,
+            stats: {
+                vendusTotal,
+                vendus7j,
+                vendus30j,
+                aConfirmer,
+                commandes: commandesActives,
+                articlesEnLigne: produits.filter((p) => p.inStock).length,
+                enRupture,
+                stockBas,
+                retiresDeLaVente,
+            },
+            ventesParJour: jours.map((j) => ({ jour: j, quantite: parJour[j] })),
+            topProduits,
+            alertes: alertes.slice(0, 8),
+        });
+    } catch (error) {
+        console.error('Erreur getMonTableauDeBord:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// ── GET /api/commercant/commandes ─────────────────────────────────────────
+//
+// Reconstruction champ par champ, jamais un filtrage de l'objet Order : un
+// champ ajouté plus tard au modèle ne peut pas fuiter ici. Rien qui identifie
+// le client, rien sur les autres boutiques, aucun prix ni montant.
+export const getMesCommandes = async (req, res) => {
+    try {
+        const boutiqueId = boutiqueDuCommercant(req);
+        if (!boutiqueId) {
+            return res.status(400).json({ success: false, message: 'Aucune boutique associée à ce compte' });
+        }
+
+        const orders = await Order.find({
+            'items.boutiqueId': boutiqueId,
+            status: { $ne: 'pending_payment' },
+        })
+            .sort({ createdAt: -1 })
+            .limit(200)
+            .lean();
+
+        const commandes = orders.map((order) => {
+            const mesArticles = (order.items || []).filter(
+                (item) => item.boutiqueId?.toString() === boutiqueId.toString()
+            );
+            const aConfirme = aConfirmeCetteBoutique(order, boutiqueId);
+
+            return {
+                _id: order._id,
+                reference: order._id.toString().slice(-6).toUpperCase(),
+                dateCommande: order.createdAt,
+                articles: mesArticles.map((item) => ({
+                    itemId: item._id,
+                    availabilityStatus: item.availabilityStatus,
+                    nom: item.name,
+                    sku: item.sku,
+                    image: item.image,
+                    couleur: item.color,
+                    taille: item.size,
+                    quantite: item.quantity,
+                })),
+                quantiteTotale: mesArticles.reduce((s, it) => s + (Number(it.quantity) || 0), 0),
+                statut: statutCommercant(order, aConfirme),
+                retourEtat: order.retourEtat || null,
+                retourNote: order.retourNote || null,
+            };
+        });
+
+        res.json({ success: true, commandes });
+    } catch (error) {
+        console.error('Erreur getMesCommandes:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// ══════════════════════════════════════════════════════════════════════
+//  BANNIÈRES DE LA VITRINE
+// ══════════════════════════════════════════════════════════════════════
+
+const televerserImage = (buffer) =>
+    new Promise((resolve, reject) => {
+        const flux = cloudinary.uploader.upload_stream(
+            { resource_type: 'image', folder: 'boutiques/bannieres' },
+            (erreur, resultat) => (erreur ? reject(erreur) : resolve(resultat))
+        );
+        flux.end(buffer);
+    });
+
+const supprimerImage = async (publicId) => {
+    if (!publicId) return;
+    try {
+        await cloudinary.uploader.destroy(publicId);
+    } catch (erreur) {
+        // Une image orpheline sur Cloudinary ne doit pas empêcher la
+        // suppression de la bannière côté base.
+        console.log('Erreur suppression image bannière:', erreur.message);
+    }
+};
+
+// Le lien vers un article n'est accepté que s'il appartient à CETTE boutique :
+// sinon un commerçant pourrait faire pointer sa bannière vers l'article d'un
+// concurrent.
+const resoudreProduitLie = async (produitId, boutiqueId) => {
+    if (!produitId) return { ok: true, valeur: null };
+    if (!mongoose.isValidObjectId(produitId)) {
+        return { ok: false, message: 'Article invalide' };
+    }
+    const existe = await Product.exists({ _id: produitId, boutiqueId });
+    if (!existe) {
+        return { ok: false, message: "Cet article n'appartient pas à votre boutique" };
+    }
+    return { ok: true, valeur: produitId };
+};
+
+// GET /api/commercant/bannieres
+export const getMesBannieres = async (req, res) => {
+    try {
+        const boutiqueId = boutiqueDuCommercant(req);
+        if (!boutiqueId) {
+            return res.status(400).json({ success: false, message: 'Aucune boutique associée à ce compte' });
+        }
+        const bannieres = await BoutiqueBanniere.find({ boutiqueId })
+            .sort({ emplacement: 1, ordre: 1, createdAt: -1 })
+            .lean();
+        res.json({ success: true, bannieres, maximum: MAX_BANNIERES });
+    } catch (error) {
+        console.error('Erreur getMesBannieres:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// POST /api/commercant/bannieres  (multipart, champ "image")
+export const addMaBanniere = async (req, res) => {
+    try {
+        const boutiqueId = boutiqueDuCommercant(req);
+        if (!boutiqueId) {
+            return res.status(400).json({ success: false, message: 'Aucune boutique associée à ce compte' });
+        }
+        if (!req.file) {
+            return res.status(400).json({ success: false, message: 'Ajoutez une image pour la bannière' });
+        }
+
+        const total = await BoutiqueBanniere.countDocuments({ boutiqueId });
+        if (total >= MAX_BANNIERES) {
+            return res.status(400).json({
+                success: false,
+                message: `Vous pouvez avoir ${MAX_BANNIERES} bannières au maximum. Supprimez-en une pour en ajouter.`,
+            });
+        }
+
+        const { titre, sousTitre, emplacement, produitId } = req.body;
+        if (emplacement && !EMPLACEMENTS.includes(emplacement)) {
+            return res.status(400).json({ success: false, message: 'Emplacement invalide' });
+        }
+
+        const lien = await resoudreProduitLie(produitId, boutiqueId);
+        if (!lien.ok) return res.status(400).json({ success: false, message: lien.message });
+
+        const image = await televerserImage(req.file.buffer);
+
+        const banniere = await BoutiqueBanniere.create({
+            boutiqueId,
+            image: image.secure_url,
+            publicId: image.public_id,
+            titre: assainirTexte(titre || '').slice(0, 80),
+            sousTitre: assainirTexte(sousTitre || '').slice(0, 160),
+            emplacement: emplacement || 'haut',
+            produitId: lien.valeur,
+            ordre: total,
+            actif: true,
+        });
+
+        res.status(201).json({ success: true, message: 'Bannière ajoutée', banniere });
+    } catch (error) {
+        console.error('Erreur addMaBanniere:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// PATCH /api/commercant/bannieres/:id  (multipart, image optionnelle)
+export const updateMaBanniere = async (req, res) => {
+    try {
+        const boutiqueId = boutiqueDuCommercant(req);
+        const { id } = req.params;
+        if (!boutiqueId || !mongoose.isValidObjectId(id)) {
+            return res.status(400).json({ success: false, message: 'Requête invalide' });
+        }
+
+        // Cloisonnement : la recherche porte sur l'id ET la boutique.
+        const banniere = await BoutiqueBanniere.findOne({ _id: id, boutiqueId });
+        if (!banniere) {
+            return res.status(404).json({ success: false, message: 'Bannière introuvable' });
+        }
+
+        const { titre, sousTitre, emplacement, produitId, actif, ordre } = req.body;
+
+        if (emplacement !== undefined) {
+            if (!EMPLACEMENTS.includes(emplacement)) {
+                return res.status(400).json({ success: false, message: 'Emplacement invalide' });
+            }
+            banniere.emplacement = emplacement;
+        }
+        if (titre !== undefined) banniere.titre = assainirTexte(titre).slice(0, 80);
+        if (sousTitre !== undefined) banniere.sousTitre = assainirTexte(sousTitre).slice(0, 160);
+        if (actif !== undefined) banniere.actif = actif === true || actif === 'true';
+        if (ordre !== undefined && Number.isFinite(Number(ordre))) banniere.ordre = Number(ordre);
+
+        if (produitId !== undefined) {
+            const lien = await resoudreProduitLie(produitId, boutiqueId);
+            if (!lien.ok) return res.status(400).json({ success: false, message: lien.message });
+            banniere.produitId = lien.valeur;
+        }
+
+        if (req.file) {
+            const ancienPublicId = banniere.publicId;
+            const image = await televerserImage(req.file.buffer);
+            banniere.image = image.secure_url;
+            banniere.publicId = image.public_id;
+            await supprimerImage(ancienPublicId);
+        }
+
+        await banniere.save();
+        res.json({ success: true, message: 'Bannière mise à jour', banniere });
+    } catch (error) {
+        console.error('Erreur updateMaBanniere:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// DELETE /api/commercant/bannieres/:id
+export const deleteMaBanniere = async (req, res) => {
+    try {
+        const boutiqueId = boutiqueDuCommercant(req);
+        const { id } = req.params;
+        if (!boutiqueId || !mongoose.isValidObjectId(id)) {
+            return res.status(400).json({ success: false, message: 'Requête invalide' });
+        }
+
+        const banniere = await BoutiqueBanniere.findOneAndDelete({ _id: id, boutiqueId });
+        if (!banniere) {
+            return res.status(404).json({ success: false, message: 'Bannière introuvable' });
+        }
+        await supprimerImage(banniere.publicId);
+
+        res.json({ success: true, message: 'Bannière supprimée' });
+    } catch (error) {
+        console.error('Erreur deleteMaBanniere:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// ══════════════════════════════════════════════════════════════════════
+//  ROUTES PUBLIQUES (vitrine côté client)
+// ══════════════════════════════════════════════════════════════════════
+
+// GET /api/commercant/vitrine/:boutiqueId/bannieres — Public
+export const getBannieresVitrine = async (req, res) => {
+    try {
+        const { boutiqueId } = req.params;
+        if (!mongoose.isValidObjectId(boutiqueId)) {
+            return res.status(404).json({ success: false, message: 'Boutique non trouvée' });
+        }
+
+        // Une boutique suspendue (ou dont le compte n'est plus actif) n'existe
+        // pas côté vitrine : ses bannières non plus.
+        const suspendues = await getIdsBoutiquesSuspendues();
+        if (suspendues.includes(boutiqueId)) {
+            return res.json({ success: true, bannieres: [] });
+        }
+
+        const bannieres = await BoutiqueBanniere.find({ boutiqueId, actif: true })
+            .sort({ ordre: 1, createdAt: -1 })
+            .select('image titre sousTitre emplacement produitId')
+            .lean();
+
+        // Le lien n'est conservé que si l'article est toujours en vente : une
+        // bannière qui mène à une page « introuvable » est pire que pas de lien.
+        const idsProduits = bannieres.map((b) => b.produitId).filter(Boolean);
+        const produitsValides = idsProduits.length
+            ? await Product.find({
+                _id: { $in: idsProduits },
+                boutiqueId,
+                isArchived: { $ne: true },
+                inStock: true,
+            }).select('_id').lean()
+            : [];
+        const valides = new Set(produitsValides.map((p) => p._id.toString()));
+
+        res.json({
+            success: true,
+            bannieres: bannieres.map((b) => ({
+                _id: b._id,
+                image: b.image,
+                titre: b.titre,
+                sousTitre: b.sousTitre,
+                emplacement: b.emplacement,
+                produitId: b.produitId && valides.has(b.produitId.toString()) ? b.produitId : null,
+            })),
+        });
+    } catch (error) {
+        console.error('Erreur getBannieresVitrine:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// GET /api/commercant/boutiques-publiques — Public
+//
+// Liste courte {_id, nom, logo} des boutiques visibles. Sert à afficher la
+// mention « Vendu par … » sur les cartes article sans alourdir le catalogue
+// ni exposer quoi que ce soit d'interne.
+export const getBoutiquesPubliques = async (req, res) => {
+    try {
+        const suspendues = await getIdsBoutiquesSuspendues();
+        const boutiques = await Boutique.find({ _id: { $nin: suspendues } })
+            .select('nom logo')
+            .lean();
+        res.json({ success: true, boutiques });
+    } catch (error) {
+        console.error('Erreur getBoutiquesPubliques:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
