@@ -4,16 +4,21 @@ import { useAppContext } from '../../context/AppContext';
 // Mêmes compteurs que la console : /api/console sert aussi le commerçant.
 import { useCompteurs } from '../../utils/useCompteurs';
 import {
-    LayoutDashboard, Store, Package, LogOut, Loader2, AlertTriangle, ShoppingBag, Image as ImageIcon
+    LayoutDashboard, Store, Package, LogOut, Loader2, AlertTriangle, ShoppingBag, Image as ImageIcon,
+    Wallet, Banknote, TrendingUp
 } from 'lucide-react';
 
-// Espace volontairement réduit à l'essentiel : le commerçant met en ligne le
-// stock qu'il a déjà en boutique physique, il n'a ni prix, ni portefeuille,
-// ni codes promo à gérer ici.
+// Espace réduit à l'essentiel : le commerçant met en ligne le stock qu'il a
+// déjà en boutique physique, suit ses ventes et son argent (ce qui lui est
+// reversé), sans jamais voir le prix de vente au client. Pas d'ajout d'article
+// ni de codes promo.
 const NAV_LINKS = [
     { name: 'Tableau de bord', path: '/commercant/dashboard', icon: LayoutDashboard },
     { name: 'Mes articles', path: '/commercant/produits', icon: Package },
     { name: 'Commandes', path: '/commercant/commandes', icon: ShoppingBag },
+    { name: 'Mes ventes', path: '/commercant/ventes', icon: TrendingUp },
+    { name: 'Portefeuille', path: '/commercant/portefeuille', icon: Wallet },
+    { name: 'Retraits', path: '/commercant/retraits', icon: Banknote },
     { name: 'Bannières', path: '/commercant/bannieres', icon: ImageIcon },
     { name: 'Ma boutique', path: '/commercant/boutique', icon: Store },
 ];
@@ -154,7 +159,7 @@ const CommercantLayout = () => {
                         <p className="font-medium text-red-800">Votre boutique est suspendue par l'administrateur.</p>
                         <p className="text-ramses-700 mt-0.5">
                             Vos articles ne sont plus visibles dans le catalogue et vous ne pouvez plus
-                            modifier vos quantités. Vos ventes passées restent consultables.
+                            modifier vos quantités. Vos ventes passées et votre portefeuille restent consultables.
                             {boutique.motifSuspension ? ` Motif : ${boutique.motifSuspension}` : ''}
                         </p>
                     </div>

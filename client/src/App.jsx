@@ -86,6 +86,9 @@ const Boutique = lazy(() => import('./pages/commercant/Boutique'));
 const Produits = lazy(() => import('./pages/commercant/Produits'));
 const Commandes = lazy(() => import('./pages/commercant/Commandes'));
 const Bannieres = lazy(() => import('./pages/commercant/Bannieres'));
+const Ventes = lazy(() => import('./pages/commercant/Ventes'));
+const Portefeuille = lazy(() => import('./pages/commercant/Portefeuille'));
+const DemandeRetrait = lazy(() => import('./pages/commercant/DemandeRetrait'));
 
 const MesLivraisons = lazy(() => import('./pages/livreur/MesLivraisons'));
 const LivraisonDetail = lazy(() => import('./pages/livreur/LivraisonDetail'));
@@ -303,8 +306,11 @@ const App = () => {
               <Route path='produits' element={<Produits />} />
               <Route path='commandes' element={<Commandes />} />
               <Route path='bannieres' element={<Bannieres />} />
-              {/* Anciennes adresses (ajout d'article, codes promo, portefeuille,
-                  retraits) : ces écrans n'existent plus pour le commerçant.
+              <Route path='ventes' element={<Ventes />} />
+              <Route path='portefeuille' element={<Portefeuille />} />
+              <Route path='retraits' element={<DemandeRetrait />} />
+              {/* Anciennes adresses (ajout d'article, codes promo) : ces écrans
+                  n'existent plus pour le commerçant.
                   Un favori ou un lien ancien le ramène au tableau de bord
                   au lieu d'une page blanche. */}
               <Route path='*' element={<Navigate to='/commercant/dashboard' replace />} />

@@ -38,7 +38,7 @@ const estDoublonIgnorable = (erreur) => erreur?.code === 11000;
  * @param {Map<string,string|null>} boutiqueParProduit - produit -> boutique
  * @returns {Map<string, {montant:number, nombreArticles:number}>}
  */
-export const repartirParBoutique = (items = [], boutiqueParProduit = new Map()) => {
+export const repartirParBoutique = (items = [], boutiqueParProduit = new Map(), coutAchatParProduit = new Map()) => {
     const parBoutique = new Map();
 
     for (const item of items || []) {
@@ -56,10 +56,23 @@ export const repartirParBoutique = (items = [], boutiqueParProduit = new Map()) 
 
         if (!boutiqueId) continue;
 
-        const montantLigne = (Number(item.priceAtOrder) || 0) * (Number(item.quantity) || 0);
-        const courant = parBoutique.get(boutiqueId) || { montant: 0, nombreArticles: 0 };
+        const quantite = Number(item.quantity) || 0;
+        const montantLigne = (Number(item.priceAtOrder) || 0) * quantite;
+        const courant = parBoutique.get(boutiqueId)
+            || { montant: 0, nombreArticles: 0, achat: 0, montantSansAchat: 0 };
         courant.montant += montantLigne;
         courant.nombreArticles += 1;
+
+        // Prix d'achat : ce que RAMCI a payé au commerçant pour cet article,
+        // donc ce qui doit lui être reversé. Un article dont le prix d'achat
+        // n'est pas renseigné (0) est mis à part : on ne peut pas inventer ce
+        // qu'on lui doit, il garde l'ancien calcul (prix de vente - commission).
+        const coutUnitaire = Number(coutAchatParProduit.get(produitId)) || 0;
+        if (coutUnitaire > 0) {
+            courant.achat += coutUnitaire * quantite;
+        } else {
+            courant.montantSansAchat += montantLigne;
+        }
         parBoutique.set(boutiqueId, courant);
     }
 
@@ -73,6 +86,42 @@ const chargerBoutiquesDesProduits = async (items) => {
 
     const produits = await Product.find({ _id: { $in: ids } }).select('boutiqueId').lean();
     return new Map(produits.map((p) => [p._id.toString(), p.boutiqueId ? p.boutiqueId.toString() : null]));
+};
+
+/** Prix d'achat unitaire par produit (ce qui est reversé au commerçant). */
+export const chargerCoutsAchat = async (items) => {
+    const ids = [...new Set((items || []).map((i) => i.product?.toString()).filter(Boolean))];
+    if (ids.length === 0) return new Map();
+
+    const produits = await Product.find({ _id: { $in: ids } }).select('purchasePrice').lean();
+    return new Map(produits.map((p) => [p._id.toString(), Number(p.purchasePrice) || 0]));
+};
+
+/**
+ * Ce qui revient au commerçant sur le montant d'une boutique.
+ *
+ * RÈGLE : le commerçant est payé au PRIX D'ACHAT (ce que RAMCI lui a acheté),
+ * pas au prix de vente. La différence est la marge de la plateforme.
+ * Repli : pour un article sans prix d'achat renseigné, l'ancien calcul
+ * (prix de vente moins commission) s'applique, plutôt que de lui verser 0.
+ */
+export const reversementBoutique = (data) => {
+    const achat = Math.max(0, Math.round(Number(data?.achat) || 0));
+    const repli = repartirCommission(data?.montantSansAchat || 0).net;
+    const net = achat + repli;
+    const brut = Math.max(0, Math.round(Number(data?.montant) || 0));
+    return { net, commission: Math.max(0, brut - net) };
+};
+
+/**
+ * Ce qui revient au commerçant pour UNE ligne de commande (affichage).
+ * Même règle que reversementBoutique : prix d'achat, sinon ancien calcul.
+ */
+export const reversementLigne = (item, coutUnitaire) => {
+    const quantite = Number(item?.quantity) || 0;
+    const cout = Number(coutUnitaire) || 0;
+    if (cout > 0) return Math.round(cout * quantite);
+    return repartirCommission((Number(item?.priceAtOrder) || 0) * quantite).net;
 };
 
 /** Portefeuille du propriétaire d'une boutique (créé si absent). */
@@ -102,7 +151,8 @@ export const crediterVenteEnAttente = async (order) => {
     if (!order?.items?.length) return { creditees: 0, montantTotal: 0 };
 
     const boutiqueParProduit = await chargerBoutiquesDesProduits(order.items);
-    const parBoutique = repartirParBoutique(order.items, boutiqueParProduit);
+    const coutsAchat = await chargerCoutsAchat(order.items);
+    const parBoutique = repartirParBoutique(order.items, boutiqueParProduit, coutsAchat);
 
     let creditees = 0;
     let montantTotal = 0;
@@ -120,11 +170,11 @@ export const crediterVenteEnAttente = async (order) => {
         const cible = await portefeuilleDeLaBoutique(boutiqueId);
         if (!cible) continue;
 
-        // La commission de la plateforme est retirée AVANT le crédit : le
-        // portefeuille du commerçant ne contient que ce qui lui revient
-        // réellement. Il ne voit jamais le prix affiché au client, ce qui
-        // évite toute ambiguïté au moment du retrait.
-        const { net, commission } = repartirCommission(data.montant);
+        // Le portefeuille du commerçant ne contient que ce qui lui revient
+        // réellement : le PRIX D'ACHAT de ses articles (voir
+        // reversementBoutique). Il ne voit jamais le prix affiché au client,
+        // ce qui évite toute ambiguïté au moment du retrait.
+        const { net, commission } = reversementBoutique(data);
         if (net <= 0) continue;
 
         try {

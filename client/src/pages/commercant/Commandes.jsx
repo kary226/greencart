@@ -56,6 +56,11 @@ const CommandeCard = ({ order, onConfirmer, confirmationEnCours }) => {
                     </p>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
+                    {order.montantReverse > 0 && (
+                        <span className="hidden sm:inline text-sm font-bold text-ink-900">
+                            {order.montantReverse.toLocaleString('fr-FR')} FCFA
+                        </span>
+                    )}
                     <span className={`text-[10px] px-2.5 py-1 rounded-full font-medium whitespace-nowrap ${ton}`}>
                         {order.statut?.libelle || '—'}
                     </span>
@@ -65,6 +70,11 @@ const CommandeCard = ({ order, onConfirmer, confirmationEnCours }) => {
 
             {ouverte && (
                 <div className="border-t border-ink-100 px-5 py-4 grid gap-4">
+                    {order.montantReverse > 0 && (
+                        <p className="text-xs text-ink-500 sm:hidden">
+                            À vous reverser : <strong className="text-ink-800">{order.montantReverse.toLocaleString('fr-FR')} FCFA</strong>
+                        </p>
+                    )}
                     <ul className="grid gap-2.5">
                         {(order.articles || []).map((item, idx) => (
                             <li key={idx} className="flex items-center gap-3">
@@ -87,8 +97,13 @@ const CommandeCard = ({ order, onConfirmer, confirmationEnCours }) => {
                                         )}
                                     </p>
                                 </div>
-                                <span className="text-sm font-semibold text-ink-800 shrink-0">
-                                    × {item.quantite}
+                                <span className="text-right shrink-0">
+                                    <span className="block text-sm font-semibold text-ink-800">× {item.quantite}</span>
+                                    {item.montantReverse > 0 && (
+                                        <span className="block text-[11px] text-ink-500">
+                                            {item.montantReverse.toLocaleString('fr-FR')} FCFA
+                                        </span>
+                                    )}
                                 </span>
                             </li>
                         ))}

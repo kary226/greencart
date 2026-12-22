@@ -6,6 +6,7 @@ import Boutique from '../models/Boutique.js';
 import BoutiqueBanniere from '../models/BoutiqueBanniere.js';
 import { assainirTexte } from '../utils/assainir.js';
 import { getIdsBoutiquesSuspendues } from '../services/boutiqueService.js';
+import { chargerCoutsAchat, reversementLigne } from '../services/walletService.js';
 
 // ══════════════════════════════════════════════════════════════════════
 //  ESPACE COMMERÇANT — version « stock en boutique »
@@ -17,7 +18,8 @@ import { getIdsBoutiquesSuspendues } from '../services/boutiqueService.js';
 //    - garder ses quantités à jour,
 //    - animer sa vitrine avec des bannières.
 //
-//  Aucun prix, aucun montant, aucun portefeuille ne sort de ce fichier.
+//  Le prix de vente au client ne sort JAMAIS de ce fichier. Le commerçant voit
+//  uniquement ce qui lui est reversé (le prix d'achat de ses articles).
 // ══════════════════════════════════════════════════════════════════════
 
 const MAX_BANNIERES = 6;
@@ -208,11 +210,18 @@ export const getMesCommandes = async (req, res) => {
             .limit(200)
             .lean();
 
+        const coutsAchat = await chargerCoutsAchat(orders.flatMap((o) => o.items || []));
+
         const commandes = orders.map((order) => {
             const mesArticles = (order.items || []).filter(
                 (item) => item.boutiqueId?.toString() === boutiqueId.toString()
             );
             const aConfirme = aConfirmeCetteBoutique(order, boutiqueId);
+            const reverse = (item) => (
+                item.availabilityStatus === 'unavailable'
+                    ? 0
+                    : reversementLigne(item, coutsAchat.get(item.product?.toString()))
+            );
 
             return {
                 _id: order._id,
@@ -227,7 +236,9 @@ export const getMesCommandes = async (req, res) => {
                     couleur: item.color,
                     taille: item.size,
                     quantite: item.quantity,
+                    montantReverse: reverse(item),
                 })),
+                montantReverse: mesArticles.reduce((somme, item) => somme + reverse(item), 0),
                 quantiteTotale: mesArticles.reduce((s, it) => s + (Number(it.quantity) || 0), 0),
                 statut: statutCommercant(order, aConfirme),
                 retourEtat: order.retourEtat || null,
@@ -238,6 +249,70 @@ export const getMesCommandes = async (req, res) => {
         res.json({ success: true, commandes });
     } catch (error) {
         console.error('Erreur getMesCommandes:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// ── GET /api/commercant/ventes ────────────────────────────────────────────
+//
+// Les articles vendus, regroupés par article et variante : « qu'est-ce que
+// j'ai vendu, en quelle quantité, et combien cela me rapporte ». Seules les
+// commandes non annulées / non retournées comptent comme des ventes.
+export const getMesVentes = async (req, res) => {
+    try {
+        const boutiqueId = boutiqueDuCommercant(req);
+        if (!boutiqueId) {
+            return res.status(400).json({ success: false, message: 'Aucune boutique associée à ce compte' });
+        }
+        const idStr = boutiqueId.toString();
+
+        const orders = await Order.find({
+            'items.boutiqueId': boutiqueId,
+            status: { $nin: ['pending_payment', ...STATUTS_NON_VENDUS] },
+        })
+            .select('items createdAt')
+            .sort({ createdAt: -1 })
+            .limit(1000)
+            .lean();
+
+        const coutsAchat = await chargerCoutsAchat(orders.flatMap((o) => o.items || []));
+
+        const groupes = new Map();
+        let quantiteTotale = 0;
+        let montantTotal = 0;
+
+        for (const order of orders) {
+            for (const item of order.items || []) {
+                if (item.boutiqueId?.toString() !== idStr) continue;
+                if (item.availabilityStatus === 'unavailable') continue;
+
+                const quantite = Number(item.quantity) || 0;
+                const montant = reversementLigne(item, coutsAchat.get(item.product?.toString()));
+                const cle = `${item.product}|${item.color || ''}|${item.size || ''}`;
+
+                const g = groupes.get(cle) || {
+                    nom: item.name || 'Article',
+                    image: item.image || null,
+                    couleur: item.color || null,
+                    taille: item.size || null,
+                    quantite: 0,
+                    montantReverse: 0,
+                    derniereVente: order.createdAt,
+                };
+                g.quantite += quantite;
+                g.montantReverse += montant;
+                if (new Date(order.createdAt) > new Date(g.derniereVente)) g.derniereVente = order.createdAt;
+                groupes.set(cle, g);
+
+                quantiteTotale += quantite;
+                montantTotal += montant;
+            }
+        }
+
+        const articles = [...groupes.values()].sort((a, b) => b.quantite - a.quantite);
+        res.json({ success: true, articles, quantiteTotale, montantTotal });
+    } catch (error) {
+        console.error('Erreur getMesVentes:', error.message);
         res.status(500).json({ success: false, message: error.message });
     }
 };

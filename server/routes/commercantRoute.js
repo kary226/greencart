@@ -7,6 +7,7 @@ import { publicCatalogLimiter } from '../middlewares/rateLimiters.js';
 import {
     getMonTableauDeBord,
     getMesCommandes,
+    getMesVentes,
     getMesBannieres,
     addMaBanniere,
     updateMaBanniere,
@@ -24,6 +25,7 @@ commercantRouter.get('/vitrine/:boutiqueId/bannieres', cacheControl(60), publicC
 // ── Routes COMMERÇANT ─────────────────────────────────────────────────────
 commercantRouter.get('/tableau-de-bord', authStaff, requireRole('commercant'), getMonTableauDeBord);
 commercantRouter.get('/commandes', authStaff, requireRole('commercant'), getMesCommandes);
+commercantRouter.get('/ventes', authStaff, requireRole('commercant'), getMesVentes);
 
 commercantRouter.get('/bannieres', authStaff, requireRole('commercant'), getMesBannieres);
 commercantRouter.post(

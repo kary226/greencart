@@ -5,15 +5,15 @@ import toast from 'react-hot-toast';
 import { getPresetImageUrl } from '../../utils/cloudinaryImage';
 import BoutiqueIndisponible from './BoutiqueIndisponible';
 import {
-    Package, ShoppingBag, Loader2, Boxes, AlertTriangle, Trophy, ChevronRight, TrendingUp, ClipboardCheck,
+    Package, ShoppingBag, Loader2, Boxes, AlertTriangle, Trophy, ChevronRight, TrendingUp, ClipboardCheck, Wallet,
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 // Tableau de bord commerçant — EN QUANTITÉS UNIQUEMENT.
 //
-// Le commerçant n'a pas à voir de prix ni de chiffre d'affaires : le stock
-// qu'il met en ligne est celui de sa boutique physique, ce qui l'intéresse
-// c'est « combien en ai-je vendu » et « qu'est-ce qui me reste ».
+// Le commerçant ne voit jamais le prix de vente au client. Il voit ses
+// quantités vendues, ce qui lui reste en stock, et son argent (solde
+// disponible / en attente = ce qui lui est reversé).
 
 const STATS_VIDES = {
     vendusTotal: 0, vendus7j: 0, vendus30j: 0, aConfirmer: 0, commandes: 0,
@@ -29,9 +29,15 @@ const Dashboard = () => {
     const [ventesParJour, setVentesParJour] = useState([]);
     const [topProduits, setTopProduits] = useState([]);
     const [alertes, setAlertes] = useState([]);
+    const [wallet, setWallet] = useState(null);
 
     useEffect(() => {
         if (!boutique) { setLoading(false); return; }
+
+        // Le solde est un confort : s'il échoue, le reste du tableau s'affiche.
+        axios.get('/api/wallet/moi')
+            .then(({ data }) => { if (data.success) setWallet(data.wallet); })
+            .catch(() => {});
 
         (async () => {
             setLoading(true);
@@ -113,6 +119,24 @@ const Dashboard = () => {
                         <span className="text-xs font-semibold text-ramses-700 flex items-center gap-1 shrink-0">
                             Confirmer <ChevronRight size={14} />
                         </span>
+                    </Link>
+                )}
+
+                {wallet && (
+                    <Link
+                        to="/commercant/portefeuille"
+                        className="mb-5 grid grid-cols-2 gap-3 rounded-2xl bg-gradient-to-br from-ramses-600 to-ramses-800 p-5 hover:opacity-95 transition"
+                    >
+                        <div>
+                            <p className="text-[11px] text-white/70 uppercase tracking-wide flex items-center gap-1.5"><Wallet size={13} /> Disponible</p>
+                            <p className="text-2xl font-bold text-white mt-1">{(wallet.solde ?? 0).toLocaleString('fr-FR')} <span className="text-sm font-medium text-white/70">FCFA</span></p>
+                            <p className="text-[11px] text-white/70 mt-1">Retirable maintenant</p>
+                        </div>
+                        <div>
+                            <p className="text-[11px] text-white/70 uppercase tracking-wide">En attente</p>
+                            <p className="text-2xl font-bold text-white mt-1">{(wallet.soldeEnAttente ?? 0).toLocaleString('fr-FR')} <span className="text-sm font-medium text-white/70">FCFA</span></p>
+                            <p className="text-[11px] text-white/70 mt-1">Débloqué à la validation</p>
+                        </div>
                     </Link>
                 )}
 
