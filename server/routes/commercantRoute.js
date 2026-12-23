@@ -14,6 +14,11 @@ import {
     deleteMaBanniere,
     getBannieresVitrine,
     getBoutiquesPubliques,
+    getMesRayons,
+    addMonRayon,
+    updateMonRayon,
+    deleteMonRayon,
+    setArticlesDuRayon,
 } from '../controllers/espaceCommercantController.js';
 
 const commercantRouter = express.Router();
@@ -45,5 +50,11 @@ commercantRouter.delete(
     authStaff, requireRole('commercant'), requireBoutiqueActive,
     deleteMaBanniere
 );
+
+commercantRouter.get('/rayons', authStaff, requireRole('commercant'), getMesRayons);
+commercantRouter.post('/rayons', authStaff, requireRole('commercant'), requireBoutiqueActive, upload.single('image'), addMonRayon);
+commercantRouter.patch('/rayons/:id', authStaff, requireRole('commercant'), requireBoutiqueActive, upload.single('image'), updateMonRayon);
+commercantRouter.delete('/rayons/:id', authStaff, requireRole('commercant'), requireBoutiqueActive, deleteMonRayon);
+commercantRouter.put('/rayons/:id/articles', authStaff, requireRole('commercant'), requireBoutiqueActive, setArticlesDuRayon);
 
 export default commercantRouter;

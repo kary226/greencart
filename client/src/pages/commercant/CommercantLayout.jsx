@@ -5,7 +5,7 @@ import { useAppContext } from '../../context/AppContext';
 import { useCompteurs } from '../../utils/useCompteurs';
 import {
     Home, Package, ShoppingBag, TrendingUp, Wallet, Store, Banknote, Image as ImageIcon,
-    LogOut, Loader2, AlertTriangle,
+    LogOut, Loader2, AlertTriangle, Tags,
 } from 'lucide-react';
 
 // Barre du bas : les 5 écrans de tous les jours.
@@ -20,6 +20,7 @@ const ONGLETS = [
 // Le reste vit dans le menu du profil.
 const MENU = [
     { nom: 'Retraits', path: '/commercant/retraits', icone: Banknote },
+    { nom: 'Catégories', path: '/commercant/rayons', icone: Tags },
     { nom: 'Bannières', path: '/commercant/bannieres', icone: ImageIcon },
     { nom: 'Ma boutique', path: '/commercant/boutique', icone: Store },
 ];

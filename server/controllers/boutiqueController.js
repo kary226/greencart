@@ -1,6 +1,7 @@
 import { v2 as cloudinary } from 'cloudinary';
 import Boutique from '../models/Boutique.js';
 import Product from '../models/Product.js';
+import BoutiqueRayon from '../models/BoutiqueRayon.js';
 import Wallet from '../models/Wallet.js';
 import StaffUser from '../models/StaffUser.js';
 import City from '../models/City.js';
@@ -157,14 +158,20 @@ export const getBoutiqueById = async (req, res) => {
             inStock: true,
             isArchived: { $ne: true }
         })
-            .select('name price offerPrice image categories salesCount variants stock inStock')
+            .select('name price offerPrice image categories salesCount variants stock inStock rayonId')
             .sort('-salesCount')
+            .lean();
+
+        const rayons = await BoutiqueRayon.find({ boutiqueId: id })
+            .select('nom image ordre')
+            .sort('ordre createdAt')
             .lean();
 
         return res.status(200).json({
             success: true,
             boutique,
-            produits
+            produits,
+            rayons
         });
     } catch (error) {
         console.error('Erreur getBoutiqueById:', error.message);

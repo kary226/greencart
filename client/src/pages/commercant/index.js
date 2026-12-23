@@ -7,3 +7,5 @@ export { default as Bannieres } from './Bannieres';
 export { default as Ventes } from './Ventes';
 export { default as Portefeuille } from './Portefeuille';
 export { default as DemandeRetrait } from './DemandeRetrait';
+
+export { default as Rayons } from './Rayons';

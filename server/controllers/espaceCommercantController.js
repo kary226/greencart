@@ -4,6 +4,7 @@ import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import Boutique from '../models/Boutique.js';
 import BoutiqueBanniere from '../models/BoutiqueBanniere.js';
+import BoutiqueRayon from '../models/BoutiqueRayon.js';
 import { assainirTexte } from '../utils/assainir.js';
 import { getIdsBoutiquesSuspendues } from '../services/boutiqueService.js';
 import { chargerCoutsAchat, reversementLigne } from '../services/walletService.js';
@@ -570,10 +571,145 @@ export const getBoutiquesPubliques = async (req, res) => {
         const suspendues = await getIdsBoutiquesSuspendues();
         const boutiques = await Boutique.find({ _id: { $nin: suspendues } })
             .select('nom logo')
+            .sort('nom')
             .lean();
-        res.json({ success: true, boutiques });
+
+        // Nombre d'articles en vente, pour la page « Boutiques ».
+        const comptes = await Product.aggregate([
+            { $match: { boutiqueId: { $in: boutiques.map((b) => b._id) }, inStock: true, isArchived: { $ne: true } } },
+            { $group: { _id: '$boutiqueId', n: { $sum: 1 } } },
+        ]);
+        const parBoutique = new Map(comptes.map((c) => [String(c._id), c.n]));
+        res.json({
+            success: true,
+            boutiques: boutiques.map((b) => ({ ...b, nbArticles: parBoutique.get(String(b._id)) || 0 })),
+        });
     } catch (error) {
         console.error('Erreur getBoutiquesPubliques:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// ══════════════════════════════════════════════════════════════════════
+//  CATÉGORIES DE LA BOUTIQUE (« rayons »)
+//  Le commerçant crée ses propres catégories et y range ses articles.
+// ══════════════════════════════════════════════════════════════════════
+
+const MAX_RAYONS = 20;
+
+// GET /api/commercant/rayons — catégories + articles (id, nom, photo, rangement)
+export const getMesRayons = async (req, res) => {
+    try {
+        const boutiqueId = boutiqueDuCommercant(req);
+        if (!boutiqueId) return res.status(400).json({ success: false, message: 'Aucune boutique associée à ce compte' });
+
+        const [rayons, produits] = await Promise.all([
+            BoutiqueRayon.find({ boutiqueId }).sort('ordre createdAt').lean(),
+            Product.find({ boutiqueId, isArchived: { $ne: true } }).select('name image rayonId').sort('name').lean(),
+        ]);
+        res.json({
+            success: true,
+            maximum: MAX_RAYONS,
+            rayons,
+            produits: produits.map((p) => ({ _id: p._id, name: p.name, image: p.image?.[0] || null, rayonId: p.rayonId || null })),
+        });
+    } catch (error) {
+        console.error('Erreur getMesRayons:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// POST /api/commercant/rayons — { nom } + image facultative
+export const addMonRayon = async (req, res) => {
+    try {
+        const boutiqueId = boutiqueDuCommercant(req);
+        if (!boutiqueId) return res.status(400).json({ success: false, message: 'Aucune boutique associée à ce compte' });
+
+        const nom = assainirTexte(req.body.nom || '').trim().slice(0, 40);
+        if (!nom) return res.status(400).json({ success: false, message: 'Donnez un nom à la catégorie' });
+
+        const total = await BoutiqueRayon.countDocuments({ boutiqueId });
+        if (total >= MAX_RAYONS) {
+            return res.status(400).json({ success: false, message: `${MAX_RAYONS} catégories au maximum` });
+        }
+        const doublon = await BoutiqueRayon.exists({ boutiqueId, nom: new RegExp(`^${nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') });
+        if (doublon) return res.status(400).json({ success: false, message: 'Cette catégorie existe déjà' });
+
+        let image = null;
+        if (req.file) image = await televerserImage(req.file.buffer);
+
+        const rayon = await BoutiqueRayon.create({
+            boutiqueId, nom, ordre: total,
+            image: image?.secure_url || null, publicId: image?.public_id || null,
+        });
+        res.status(201).json({ success: true, message: 'Catégorie créée', rayon });
+    } catch (error) {
+        console.error('Erreur addMonRayon:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// PATCH /api/commercant/rayons/:id — nom et/ou photo
+export const updateMonRayon = async (req, res) => {
+    try {
+        const boutiqueId = boutiqueDuCommercant(req);
+        const rayon = await BoutiqueRayon.findOne({ _id: req.params.id, boutiqueId });
+        if (!rayon) return res.status(404).json({ success: false, message: 'Catégorie introuvable' });
+
+        if (typeof req.body.nom === 'string') {
+            const nom = assainirTexte(req.body.nom).trim().slice(0, 40);
+            if (!nom) return res.status(400).json({ success: false, message: 'Donnez un nom à la catégorie' });
+            rayon.nom = nom;
+        }
+        if (req.file) {
+            const ancienne = rayon.publicId;
+            const image = await televerserImage(req.file.buffer);
+            rayon.image = image.secure_url;
+            rayon.publicId = image.public_id;
+            await supprimerImage(ancienne);
+        }
+        await rayon.save();
+        res.json({ success: true, message: 'Catégorie mise à jour', rayon });
+    } catch (error) {
+        console.error('Erreur updateMonRayon:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// DELETE /api/commercant/rayons/:id — les articles restent, simplement non rangés
+export const deleteMonRayon = async (req, res) => {
+    try {
+        const boutiqueId = boutiqueDuCommercant(req);
+        const rayon = await BoutiqueRayon.findOneAndDelete({ _id: req.params.id, boutiqueId });
+        if (!rayon) return res.status(404).json({ success: false, message: 'Catégorie introuvable' });
+        await Product.updateMany({ boutiqueId, rayonId: rayon._id }, { $set: { rayonId: null } });
+        await supprimerImage(rayon.publicId);
+        res.json({ success: true, message: 'Catégorie supprimée' });
+    } catch (error) {
+        console.error('Erreur deleteMonRayon:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// PUT /api/commercant/rayons/:id/articles — { produitIds: [...] }
+// Liste COMPLÈTE des articles de la catégorie : ceux qui y étaient et ne sont
+// plus cochés sont désassignés. Un article n'a qu'une catégorie : le cocher
+// ici le retire de l'ancienne.
+export const setArticlesDuRayon = async (req, res) => {
+    try {
+        const boutiqueId = boutiqueDuCommercant(req);
+        const rayon = await BoutiqueRayon.findOne({ _id: req.params.id, boutiqueId }).lean();
+        if (!rayon) return res.status(404).json({ success: false, message: 'Catégorie introuvable' });
+
+        const ids = (Array.isArray(req.body.produitIds) ? req.body.produitIds : [])
+            .filter((i) => mongoose.isValidObjectId(i));
+
+        await Product.updateMany({ boutiqueId, rayonId: rayon._id, _id: { $nin: ids } }, { $set: { rayonId: null } });
+        // Le filtre boutiqueId empêche de ranger l'article d'une autre boutique.
+        await Product.updateMany({ boutiqueId, _id: { $in: ids } }, { $set: { rayonId: rayon._id } });
+        res.json({ success: true, message: 'Articles rangés' });
+    } catch (error) {
+        console.error('Erreur setArticlesDuRayon:', error.message);
         res.status(500).json({ success: false, message: error.message });
     }
 };

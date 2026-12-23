@@ -170,7 +170,7 @@ const Home = () => {
           <BannerCarousel position="top" />
         </section>
 
-        {activeCategories.length > 0 && (
+        {(
           <section className="ramci-cats-wrapper">
             <div className="ramci-section-header">
               <h2 className="ramci-section-title">Catégories</h2>
@@ -183,6 +183,14 @@ const Home = () => {
             </div>
 
             <div className="ramci-cats-section">
+              <Link to="/boutiques" className="ramci-cat-item">
+                <div className="ramci-cat-circle ramci-cat-circle-shop" aria-hidden="true">
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0"/><path d="M10 20v-5h4v5"/>
+                  </svg>
+                </div>
+                <span className="ramci-cat-label">Boutiques</span>
+              </Link>
               {activeCategories.map((cat) => (
                 <Link
                   key={cat._id}

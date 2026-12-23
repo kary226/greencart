@@ -86,6 +86,7 @@ const Boutique = lazy(() => import('./pages/commercant/Boutique'));
 const Produits = lazy(() => import('./pages/commercant/Produits'));
 const Commandes = lazy(() => import('./pages/commercant/Commandes'));
 const Bannieres = lazy(() => import('./pages/commercant/Bannieres'));
+const Rayons = lazy(() => import('./pages/commercant/Rayons'));
 const Ventes = lazy(() => import('./pages/commercant/Ventes'));
 const Portefeuille = lazy(() => import('./pages/commercant/Portefeuille'));
 const DemandeRetrait = lazy(() => import('./pages/commercant/DemandeRetrait'));
@@ -106,6 +107,7 @@ const MesColisShein = lazy(() => import('./pages/MesColisShein'));
 
 // ─── Boutique vitrine publique ────────────────────────────────────────
 
+const Boutiques = lazy(() => import('./pages/Boutiques'));
 const BoutiqueVitrine = lazy(() => import('./pages/BoutiqueVitrine'));
 
 // ─── ScrollToTop intelligent ──────────────────────────────────────────
@@ -227,6 +229,7 @@ const App = () => {
             <Route path='/forgot-password' element={<ForgotPassword />} />
             <Route path='/reset-password' element={<ResetPassword />} />
             <Route path='/install' element={<InstallApp />} />
+            <Route path='/boutiques' element={<Boutiques />} />
             <Route path='/boutique/:id' element={<BoutiqueVitrine />} />
 
             {/* ─── Colis Shein (client) ────────────────────────────────── */}
@@ -303,6 +306,7 @@ const App = () => {
             <Route path='/commercant' element={<CommercantLayout />}>
               <Route path='dashboard' element={<DashboardCommercant />} />
               <Route path='boutique' element={<Boutique />} />
+              <Route path='rayons' element={<Rayons />} />
               <Route path='produits' element={<Produits />} />
               <Route path='commandes' element={<Commandes />} />
               <Route path='bannieres' element={<Bannieres />} />

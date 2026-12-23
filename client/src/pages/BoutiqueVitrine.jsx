@@ -44,6 +44,8 @@ const BoutiqueVitrine = () => {
     const [introuvable, setIntrouvable] = useState(false);
     const [descriptionDepliee, setDescriptionDepliee] = useState(false);
     const [bannieres, setBannieres] = useState([]);
+    const [rayons, setRayons] = useState([]);
+    const [rayonActif, setRayonActif] = useState(null);
 
     useEffect(() => {
         let annule = false;
@@ -57,6 +59,8 @@ const BoutiqueVitrine = () => {
                 if (data.success) {
                     setBoutique(data.boutique);
                     setProduits(data.produits || []);
+                    setRayons(data.rayons || []);
+                    setRayonActif(null);
                 } else {
                     setIntrouvable(true);
                 }
@@ -122,17 +126,26 @@ const BoutiqueVitrine = () => {
     const bannieresMilieu = bannieresDe('milieu');
     const bannieresBas = bannieresDe('bas');
 
+    // Catégories de la boutique : seulement celles qui contiennent au moins
+    // un article en vente, pour ne jamais mener à une page vide.
+    const nbParRayon = new Map();
+    produits.forEach((p) => { if (p.rayonId) nbParRayon.set(String(p.rayonId), (nbParRayon.get(String(p.rayonId)) || 0) + 1); });
+    const rayonsVisibles = rayons.filter((r) => nbParRayon.get(String(r._id)));
+    const tousProduits = produits;
+    const produitsAffiches = rayonActif ? tousProduits.filter((p) => String(p.rayonId) === String(rayonActif)) : tousProduits;
+
     // La bannière « milieu » s'insère entre deux rangées d'articles. Sur une
     // petite boutique elle n'aurait plus de milieu : elle passe alors en bas.
     const COUPURE = 6;
-    const grilleHaute = bannieresMilieu.length > 0 && produits.length > COUPURE ? produits.slice(0, COUPURE) : produits;
-    const grilleBasse = bannieresMilieu.length > 0 && produits.length > COUPURE ? produits.slice(COUPURE) : [];
-    const bannieresFin = bannieresMilieu.length > 0 && produits.length <= COUPURE
+    const grilleHaute = bannieresMilieu.length > 0 && produitsAffiches.length > COUPURE ? produitsAffiches.slice(0, COUPURE) : produitsAffiches;
+    const grilleBasse = bannieresMilieu.length > 0 && produitsAffiches.length > COUPURE ? produitsAffiches.slice(COUPURE) : [];
+    const bannieresFin = bannieresMilieu.length > 0 && produitsAffiches.length <= COUPURE
         ? [...bannieresMilieu, ...bannieresBas]
         : bannieresBas;
 
     const description = boutique.description?.trim();
-    const descriptionLongue = (description?.length || 0) > 160;
+    const descriptionLongue = (description?.length || 0) > 150;
+    const rayonCourant = rayons.find((r) => String(r._id) === String(rayonActif));
 
     return (
         <>
@@ -143,114 +156,101 @@ const BoutiqueVitrine = () => {
                 url={`https://www.ramci.ci/boutique/${boutique._id}`}
             />
 
-            <div className="max-w-7xl mx-auto pt-4 pb-12">
-
-                {/* Retour : sur mobile, le geste système ne suffit pas quand on
-                    arrive par un lien partagé — il faut une porte de sortie. */}
-                <Link
-                    to="/products"
-                    className="inline-flex items-center gap-1 text-[13px] text-ink-400 hover:text-ink-800 transition mb-3 -ml-1 min-h-[44px]"
-                >
-                    <ChevronLeft size={16} /> Tous les articles
+            <div className="max-w-7xl mx-auto pt-3 pb-12">
+                <Link to="/boutiques" className="inline-flex items-center gap-1 text-[13px] text-ink-400 hover:text-ink-800 transition mb-2 -ml-1 min-h-[44px]">
+                    <ChevronLeft size={16} /> Boutiques
                 </Link>
 
-                <header className="border border-ink-200 rounded-2xl p-4 sm:p-5 mb-6">
-                    <div className="flex items-start gap-4">
-                        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-ink-50 border border-ink-200 overflow-hidden shrink-0 flex items-center justify-center">
+                {/* Identité : un grand nom, une description lisible. */}
+                <header className="mb-6 sm:mb-8">
+                    <div className="flex items-center gap-4 sm:gap-5">
+                        <div className="w-[72px] h-[72px] sm:w-24 sm:h-24 rounded-full bg-ink-50 ring-1 ring-ink-200 overflow-hidden shrink-0 grid place-items-center">
                             {boutique.logo ? (
-                                <img
-                                    src={getPresetImageUrl(boutique.logo, 'thumbnail')}
-                                    alt={`Logo de ${boutique.nom}`}
-                                    className="w-full h-full object-cover"
-                                    width={80}
-                                    height={80}
-                                />
+                                <img src={getPresetImageUrl(boutique.logo, 'thumbnail')} alt={`Logo de ${boutique.nom}`} className="w-full h-full object-cover" width={96} height={96} />
                             ) : (
-                                <span className="rs-display text-ink-300" aria-hidden="true">
-                                    {boutique.nom?.[0]?.toUpperCase() || 'B'}
-                                </span>
+                                <span className="font-display text-3xl text-ink-300" aria-hidden="true">{boutique.nom?.[0]?.toUpperCase() || 'B'}</span>
                             )}
                         </div>
-
-                        <div className="min-w-0 flex-1">
-                            <p className="rs-label text-ink-400 mb-1">Boutique</p>
-                            <h1 className="rs-display leading-tight break-words">{boutique.nom}</h1>
-                            <p className="text-[13px] text-ink-400 mt-1.5">
-                                {produits.length} article{produits.length > 1 ? 's' : ''} en vente
+                        <div className="min-w-0">
+                            <h1 className="font-display text-[26px] sm:text-4xl font-semibold leading-[1.1] tracking-tight text-ink-900 break-words">{boutique.nom}</h1>
+                            <p className="text-sm text-ink-500 mt-1.5">
+                                {produits.length} article{produits.length > 1 ? 's' : ''}
+                                {zonesAffichees.length > 0 && (
+                                    <span className="inline-flex items-center gap-1 ml-3 align-middle">
+                                        <MapPin size={14} className="text-ink-400" aria-hidden="true" />
+                                        {zonesAffichees.join(', ')}{zonesRestantes > 0 ? ` +${zonesRestantes}` : ''}
+                                    </span>
+                                )}
                             </p>
                         </div>
                     </div>
 
                     {description && (
-                        <div className="mt-4">
-                            <p
-                                className={`text-[13px] leading-relaxed text-ink-600 ${
-                                    descriptionLongue && !descriptionDepliee ? 'line-clamp-3' : ''
-                                }`}
-                            >
+                        <div className="mt-4 sm:mt-5 max-w-2xl">
+                            <p className={`text-[15px] leading-7 text-ink-600 ${descriptionLongue && !descriptionDepliee ? 'line-clamp-3' : ''}`}>
                                 {description}
                             </p>
                             {descriptionLongue && (
-                                <button
-                                    type="button"
-                                    onClick={() => setDescriptionDepliee((v) => !v)}
-                                    className="text-[13px] font-semibold text-ramses-600 mt-1 min-h-[44px]"
-                                >
+                                <button type="button" onClick={() => setDescriptionDepliee((v) => !v)} className="text-sm font-semibold text-ink-900 underline underline-offset-4 decoration-ink-300 min-h-[44px]">
                                     {descriptionDepliee ? 'Réduire' : 'Lire la suite'}
                                 </button>
                             )}
-                        </div>
-                    )}
-
-                    {zonesAffichees.length > 0 && (
-                        <div className="mt-4 pt-4 border-t border-ink-100 flex items-start gap-2">
-                            <MapPin size={15} className="text-ink-400 shrink-0 mt-0.5" aria-hidden="true" />
-                            <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="text-[13px] text-ink-400">Livre à</span>
-                                {zonesAffichees.map((zone) => (
-                                    <span
-                                        key={zone}
-                                        className="text-[12px] font-medium text-ink-700 bg-ink-50 border border-ink-200 rounded-full px-2.5 py-1"
-                                    >
-                                        {zone}
-                                    </span>
-                                ))}
-                                {zonesRestantes > 0 && (
-                                    <span className="text-[12px] text-ink-400">+{zonesRestantes}</span>
-                                )}
-                            </div>
                         </div>
                     )}
                 </header>
 
                 <BoutiqueBannieres bannieres={bannieresHaut} className="mb-6" />
 
-                {produits.length === 0 ? (
+                {/* Catégories du commerçant : Tous + une pastille ronde par catégorie. */}
+                {rayonsVisibles.length > 0 && (
+                    <nav aria-label="Catégories de la boutique" className="-mx-4 px-4 sm:mx-0 sm:px-0 mb-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        <ul className="flex gap-4 sm:gap-5 w-max">
+                            {[{ _id: null, nom: 'Tout', image: null }, ...rayonsVisibles].map((r) => {
+                                const actif = String(rayonActif) === String(r._id);
+                                return (
+                                    <li key={r._id || 'tout'}>
+                                        <button type="button" onClick={() => setRayonActif(r._id)} aria-pressed={actif} className="flex flex-col items-center gap-2 w-[76px] sm:w-24 group">
+                                            <span className={`w-[68px] h-[68px] sm:w-20 sm:h-20 rounded-full overflow-hidden grid place-items-center border-2 transition ${actif ? 'border-ramses-600' : 'border-transparent ring-1 ring-ink-200 group-hover:ring-ink-400'} ${r._id ? 'bg-ink-50' : 'bg-ink-900 text-white'}`}>
+                                                {r.image
+                                                    ? <img src={getPresetImageUrl(r.image, 'categoryIcon')} alt="" className="w-full h-full object-cover" />
+                                                    : r._id
+                                                        ? <span className="font-display text-xl text-ink-400">{r.nom?.[0]?.toUpperCase()}</span>
+                                                        : <span className="text-sm font-semibold">Tout</span>}
+                                            </span>
+                                            <span className={`text-xs leading-tight text-center line-clamp-2 ${actif ? 'font-semibold text-ink-900' : 'text-ink-600'}`}>{r._id ? r.nom : 'Tous les articles'}</span>
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </nav>
+                )}
+
+                {rayonCourant && (
+                    <p className="text-sm text-ink-500 mb-3">
+                        <strong className="text-ink-900">{rayonCourant.nom}</strong> · {produitsAffiches.length} article{produitsAffiches.length > 1 ? 's' : ''}
+                    </p>
+                )}
+
+                {produitsAffiches.length === 0 ? (
                     <div className="text-center py-16 px-6">
                         <div className="w-16 h-16 rounded-full bg-ink-50 flex items-center justify-center mx-auto mb-4">
                             <PackageSearch size={26} className="text-ink-400" />
                         </div>
                         <p className="rs-h2 mb-1.5">Aucun article pour l'instant</p>
-                        <p className="text-[13px] text-ink-400 mb-6 max-w-[320px] mx-auto">
-                            Cette boutique n'a rien en vente actuellement. Revenez plus tard.
-                        </p>
+                        <p className="text-[13px] text-ink-400 mb-6 max-w-[320px] mx-auto">Revenez plus tard.</p>
                         <Link to="/products" className="rs-btn rs-btn--secondary">Voir tous les articles</Link>
                     </div>
                 ) : (
                     <>
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-5">
-                            {grilleHaute.map((product) => (
-                                <ProductCard key={product._id} product={product} />
-                            ))}
+                            {grilleHaute.map((product) => (<ProductCard key={product._id} product={product} />))}
                         </div>
-
                         {grilleBasse.length > 0 && (
                             <>
                                 <BoutiqueBannieres bannieres={bannieresMilieu} className="my-6" />
                                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-5">
-                                    {grilleBasse.map((product) => (
-                                        <ProductCard key={product._id} product={product} />
-                                    ))}
+                                    {grilleBasse.map((product) => (<ProductCard key={product._id} product={product} />))}
                                 </div>
                             </>
                         )}

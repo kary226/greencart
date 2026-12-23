@@ -88,6 +88,14 @@ const productSchema = new mongoose.Schema({
         index: true,
     },
 
+    // Catégorie propre à la boutique (BoutiqueRayon), choisie par le
+    // commerçant. Null = non rangé.
+    rayonId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'boutiquerayon',
+        default: null,
+    },
+
     // ✅ SYNCHRO AIRTABLE : coût d'achat, pour calculer la marge côté tableau
     // récapitulatif. N'est jamais exposé publiquement (routes /list, /id) —
     // seules les routes admin/staff le renvoient.
