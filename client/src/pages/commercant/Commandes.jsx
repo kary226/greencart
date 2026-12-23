@@ -238,7 +238,7 @@ const Commandes = () => {
                     <Carte><Vide icone={ShoppingBag} titre="Aucune commande" texte={orders.length === 0 ? 'Elles apparaîtront ici.' : 'Essayez un autre filtre.'} /></Carte>
                 ) : (
                     <>
-                        <div className="grid gap-2.5">
+                        <div className="grid gap-2.5 lg:grid-cols-2 items-start">
                             {filtrees.slice(0, nbAffiches).map((order) => (
                                 <CommandeCard key={order._id} order={order} onConfirmer={confirmer} confirmationEnCours={confirmationEnCours} />
                             ))}

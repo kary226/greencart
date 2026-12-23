@@ -59,8 +59,10 @@ const Dashboard = () => {
         <GardeBoutique ctx={ctx}>
             {loading ? <Chargement /> : (
                 <Page titre={`Bonjour ${moi?.nom?.split(' ')[0] || ''}`}>
+                  <div className="lg:grid lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-5 lg:items-start">
+                   <div>
                     {/* Le chiffre qui compte : l'argent. */}
-                    <Link to="/commercant/portefeuille" className="block rounded-3xl bg-ramses-600 text-white p-5 mb-3 active:scale-[0.99] transition">
+                    <Link to="/commercant/portefeuille" className="block rounded-3xl bg-ramses-600 !text-white hover:!text-white p-5 mb-3 active:scale-[0.99] transition">
                         <p className="text-sm text-white/75">Disponible</p>
                         <p className="font-display text-[34px] leading-tight font-semibold tabular-nums mt-0.5">{fcfa(wallet?.solde)}</p>
                         <div className="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-sm">
@@ -70,7 +72,7 @@ const Dashboard = () => {
                     </Link>
 
                     {stats.aConfirmer > 0 && (
-                        <Link to="/commercant/commandes" className="mb-3 flex items-center gap-3 rounded-2xl bg-warn-50 border border-warn-500/25 px-4 py-3.5">
+                        <Link to="/commercant/commandes" className="mb-3 flex items-center gap-3 !text-ink-900 rounded-2xl bg-warn-50 border border-warn-500/25 px-4 py-3.5">
                             <ClipboardCheck size={20} className="text-warn-500 shrink-0" />
                             <p className="flex-1 text-sm font-medium text-ink-900">
                                 {stats.aConfirmer} commande{stats.aConfirmer > 1 ? 's' : ''} à confirmer
@@ -92,6 +94,8 @@ const Dashboard = () => {
                         ))}
                     </Carte>
 
+                   </div>
+                   <div>
                     <Carte className="p-4 mb-3">
                         <div className="flex items-baseline justify-between mb-2">
                             <h2 className="text-sm font-semibold">Ventes des 7 derniers jours</h2>
@@ -111,7 +115,7 @@ const Dashboard = () => {
                     <Carte className="mb-3">
                         <div className="px-4 pt-4 pb-2 flex items-center justify-between">
                             <h2 className="text-sm font-semibold">Stock à surveiller</h2>
-                            <Link to="/commercant/produits" className="text-[13px] font-medium text-ramses-700">Mes articles</Link>
+                            <Link to="/commercant/produits" className="text-[13px] font-medium !text-ramses-700">Mes articles</Link>
                         </div>
                         {alertes.length === 0 ? (
                             <p className="px-4 pb-4 text-[13px] text-ink-400 flex items-center gap-2"><Boxes size={15} /> Rien à signaler.</p>
@@ -146,6 +150,8 @@ const Dashboard = () => {
                             </ul>
                         </Carte>
                     )}
+                   </div>
+                  </div>
                 </Page>
             )}
         </GardeBoutique>

@@ -186,7 +186,7 @@ const Bannieres = () => {
                 {loading ? <Chargement /> : bannieres.length === 0 ? (
                     <Carte><Vide icone={ImageIcon} titre="Aucune bannière" texte="Ajoutez une image pour présenter votre boutique." /></Carte>
                 ) : (
-                    <div className="grid gap-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
                         {bannieres.map((b) => (
                             <Carte key={b._id} className={`overflow-hidden ${!b.actif ? 'opacity-70' : ''}`}>
                                 <div className="relative aspect-[3/1] bg-ink-50">

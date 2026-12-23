@@ -104,8 +104,8 @@ const CommercantLayout = () => {
     return (
         <div className="min-h-screen bg-ink-50 text-ink-900">
             <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-ink-200/70">
-                <div className="max-w-3xl mx-auto h-14 px-4 flex items-center justify-between gap-3">
-                    <Link to="/commercant/dashboard" className="flex items-center gap-2.5 min-w-0">
+                <div className="max-w-6xl mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-3">
+                    <Link to="/commercant/dashboard" className="flex items-center gap-2.5 min-w-0 !text-ink-900">
                         <span className="w-8 h-8 rounded-lg bg-ramses-600 grid place-items-center overflow-hidden shrink-0">
                             {boutique?.logo
                                 ? <img src={boutique.logo} alt="" className="w-full h-full object-cover" />
@@ -130,7 +130,7 @@ const CommercantLayout = () => {
                             <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl border border-ink-200 shadow-xl p-1.5">
                                 <p className="px-3 pt-2 pb-1.5 text-xs text-ink-400 truncate">{moi?.nom}</p>
                                 {MENU.map(({ nom, path, icone: Icone }) => (
-                                    <Link key={path} to={path} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-ink-700 hover:bg-ink-50">
+                                    <Link key={path} to={path} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm !text-ink-700 hover:bg-ink-50">
                                         <Icone size={17} className="text-ink-400" />
                                         <span className="flex-1">{nom}</span>
                                         {parChemin[path] ? <span className="w-2 h-2 rounded-full bg-ramses-600" /> : null}
@@ -148,7 +148,7 @@ const CommercantLayout = () => {
 
             {boutique?.statut === 'suspendue' && (
                 <div className="bg-ramses-50 border-b border-ramses-200">
-                    <div className="max-w-3xl mx-auto px-4 py-3 flex items-start gap-2.5 text-sm">
+                    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-start gap-2.5 text-sm">
                         <AlertTriangle size={17} className="text-ramses-600 shrink-0 mt-0.5" />
                         <p className="text-ramses-800">
                             <strong>Boutique suspendue.</strong> Vos articles sont masqués et le stock est verrouillé.
@@ -173,7 +173,7 @@ const CommercantLayout = () => {
                             <NavLink
                                 to={path}
                                 className={({ isActive }) => `relative flex flex-col items-center gap-0.5 py-2 rounded-xl text-[11px] font-medium transition ${
-                                    isActive ? 'bg-ramses-600 text-white' : 'text-ink-500 hover:bg-ink-50'
+                                    isActive ? 'bg-ramses-600 !text-white' : '!text-ink-500 hover:bg-ink-50'
                                 }`}
                             >
                                 <Icone size={20} strokeWidth={2} />

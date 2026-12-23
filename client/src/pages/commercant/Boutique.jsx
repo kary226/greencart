@@ -143,7 +143,7 @@ const Boutique = () => {
         <GardeBoutique ctx={ctx}>
             {boutique && (
                 <Page
-                    titre="Ma boutique" retour="/commercant/dashboard"
+                    etroit titre="Ma boutique" retour="/commercant/dashboard"
                     action={!editing && <Bouton variante="contour" className="h-10" onClick={startEditing}><Edit size={15} /> Modifier</Bouton>}
                 >
                     <Carte className="p-4 mb-3">

@@ -131,7 +131,9 @@ const Ventes = () => {
     return (
         <GardeBoutique ctx={ctx}>
             <Page titre="Ventes">
-                <div className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 pb-3 rs-scroll">
+                <div className="lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-5 lg:items-start">
+                <div className="lg:sticky lg:top-20">
+                <div className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 lg:mx-0 lg:px-0 lg:flex-wrap lg:overflow-visible pb-3 rs-scroll">
                     {[{ n: 0, l: 'Tout' }, { n: 1, l: "Aujourd'hui" }, { n: 7, l: '7 jours' }, { n: 30, l: '30 jours' }].map(({ n, l }) => (
                         <button key={n} onClick={() => raccourci(n)}
                             className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-medium transition ${actif(n) ? 'bg-ink-900 text-white' : 'bg-white border border-ink-200 text-ink-600'}`}>
@@ -139,13 +141,13 @@ const Ventes = () => {
                         </button>
                     ))}
                     <button onClick={() => setCalendrierOuvert((o) => !o)} aria-expanded={calendrierOuvert}
-                        className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 transition ${calendrierOuvert ? 'bg-ramses-600 text-white' : 'bg-white border border-ink-200 text-ink-600'}`}>
+                        className={`lg:hidden shrink-0 h-9 px-3.5 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 transition ${calendrierOuvert ? 'bg-ramses-600 text-white' : 'bg-white border border-ink-200 text-ink-600'}`}>
                         <CalendarDays size={15} /> Calendrier
                     </button>
                 </div>
 
-                {calendrierOuvert && (
-                    <Carte className="p-3 mb-3">
+                {(
+                    <Carte className={`p-3 mb-3 ${calendrierOuvert ? '' : 'hidden'} lg:block`}>
                         <Calendrier
                             mois={mois} setMois={setMois} jours={jours}
                             du={du} au={finEffective} onChoisir={choisirJour}
@@ -165,6 +167,8 @@ const Ventes = () => {
                     </div>
                 </Carte>
 
+                </div>
+                <div>
                 {loading ? (
                     <div className="py-16 text-center text-sm text-ink-400">Chargement…</div>
                 ) : articles.length === 0 ? (
@@ -191,6 +195,8 @@ const Ventes = () => {
                         ))}
                     </Carte>
                 )}
+                </div>
+                </div>
             </Page>
         </GardeBoutique>
     );

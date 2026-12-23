@@ -118,7 +118,7 @@ const DemandeRetrait = () => {
     if (loading) return <Chargement />;
 
     return (
-        <Page titre="Retrait" retour="/commercant/portefeuille">
+        <Page etroit titre="Retrait" retour="/commercant/portefeuille">
             <Carte className="px-4 py-3.5 mb-3 flex items-center justify-between">
                 <span className="text-sm text-ink-500">Disponible</span>
                 <span className="font-display text-xl font-semibold tabular-nums">{fcfa(wallet?.solde)}</span>
@@ -193,7 +193,7 @@ const DemandeRetrait = () => {
                                     <div className="text-right shrink-0">
                                         <Pastille ton={s.ton}>{s.label}</Pastille>
                                         {d.preuvePaiement && (
-                                            <a href={d.preuvePaiement} target="_blank" rel="noreferrer" className="flex items-center gap-1 justify-end mt-1 text-xs text-ramses-700">
+                                            <a href={d.preuvePaiement} target="_blank" rel="noreferrer" className="flex items-center gap-1 justify-end mt-1 text-xs !text-ramses-700">
                                                 Preuve <ExternalLink size={11} />
                                             </a>
                                         )}

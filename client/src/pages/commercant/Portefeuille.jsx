@@ -51,18 +51,21 @@ const Portefeuille = () => {
 
     return (
         <Page titre="Portefeuille">
+          <div className="lg:grid lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-5 lg:items-start">
+            <div className="lg:sticky lg:top-20">
             <div className={`rounded-3xl text-white p-5 mb-3 ${negatif ? 'bg-ramses-800' : 'bg-ramses-600'}`}>
                 <p className="text-sm text-white/75">Disponible</p>
                 <p className="font-display text-[34px] leading-tight font-semibold tabular-nums mt-0.5">{fcfa(wallet?.solde)}</p>
                 {negatif && <p className="text-xs text-white/80 mt-1">Négatif après un retour. Vos prochaines ventes le compensent.</p>}
                 <div className="mt-4 pt-3 border-t border-white/20 flex items-center justify-between gap-3">
                     <p className="text-sm text-white/75">En attente <strong className="text-white font-semibold tabular-nums ml-1">{fcfa(wallet?.soldeEnAttente)}</strong></p>
-                    <Link to="/commercant/retraits" className="shrink-0 inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-white text-ramses-700 text-sm font-semibold active:scale-[0.98] transition">
+                    <Link to="/commercant/retraits" className="shrink-0 inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-white !text-ramses-700 hover:!text-ramses-800 text-sm font-semibold active:scale-[0.98] transition">
                         <Wallet size={16} /> Retirer
                     </Link>
                 </div>
             </div>
             <p className="text-xs text-ink-400 mb-4 px-1">L'argent en attente devient disponible quand RAMCI valide la commande.</p>
+            </div>
 
             <Carte className="overflow-hidden">
                 <h2 className="px-4 pt-4 pb-2 text-sm font-semibold">Historique</h2>
@@ -99,6 +102,7 @@ const Portefeuille = () => {
                     </div>
                 )}
             </Carte>
+          </div>
         </Page>
     );
 };

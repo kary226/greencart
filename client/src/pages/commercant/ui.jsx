@@ -24,10 +24,10 @@ export const GardeBoutique = ({ ctx, children }) => {
     return children;
 };
 
-export const Page = ({ titre, action, retour, children }) => (
-    <div className="max-w-3xl mx-auto px-4 pt-5 pb-8">
+export const Page = ({ titre, action, retour, etroit = false, children }) => (
+    <div className={`${etroit ? 'max-w-2xl' : 'max-w-6xl'} mx-auto px-4 sm:px-6 pt-5 pb-8`}>
         {retour && (
-            <Link to={retour} className="inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-800 mb-2 -ml-1">
+            <Link to={retour} className="inline-flex items-center gap-1 text-sm !text-ink-500 hover:!text-ink-800 mb-2 -ml-1">
                 <ChevronLeft size={16} /> Retour
             </Link>
         )}

@@ -157,14 +157,14 @@ const Produits = () => {
                 ) : (
                     <>
                         <p className="text-xs text-ink-400 mb-2">{totalItems} article{totalItems > 1 ? 's' : ''}</p>
-                        <Carte className="divide-y divide-ink-100 overflow-hidden">
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                             {produits.map((product) => {
                                 const total = quantiteTotale(product);
                                 const retire = !product.inStock && total > 0;
                                 const rupture = total === 0;
                                 const variantes = product.variants || [];
                                 return (
-                                    <div key={product._id} className="p-3.5">
+                                    <Carte key={product._id} className="p-3.5">
                                         <div className="flex gap-3">
                                             <div className="w-16 h-16 rounded-xl bg-ink-50 overflow-hidden shrink-0">
                                                 {product.image?.[0] ? (
@@ -214,10 +214,10 @@ const Produits = () => {
                                                 {product.inStock ? 'Retirer' : 'Remettre'}
                                             </Bouton>
                                         </div>
-                                    </div>
+                                    </Carte>
                                 );
                             })}
-                        </Carte>
+                        </div>
 
                         {totalPages > 1 && (
                             <div className="flex items-center justify-between mt-4">

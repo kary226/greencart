@@ -9,10 +9,12 @@ import { getPresetImageUrl } from '../utils/cloudinaryImage';
 // puis celles des commerçants, avec une recherche par nom.
 
 const Pastille = ({ to, nom, sous, logo, principale }) => (
-    <Link to={to} className="group flex flex-col items-center text-center gap-2.5 p-2 rounded-2xl">
-        <span className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden grid place-items-center ring-1 transition group-hover:ring-2 ${principale ? 'bg-ramses-600 ring-ramses-600 text-white' : 'bg-ink-50 ring-ink-200 group-hover:ring-ink-900'}`}>
-            {logo
-                ? <img src={logo} alt="" className={`w-full h-full ${principale ? 'object-contain p-4' : 'object-cover'}`} loading="lazy" />
+    <Link to={to} className="group flex flex-col items-center text-center gap-2.5 p-2 rounded-2xl !text-ink-900">
+        <span className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden grid place-items-center ring-1 transition group-hover:ring-2 ${principale ? 'bg-ramses-600 ring-ramses-600 !text-white' : 'bg-ink-50 ring-ink-200 group-hover:ring-ink-900'}`}>
+            {principale
+                ? <Store size={40} strokeWidth={1.6} aria-hidden="true" />
+                : logo
+                ? <img src={logo} alt="" className="w-full h-full object-cover" loading="lazy" />
                 : <span className="font-display text-3xl text-ink-300">{nom?.[0]?.toUpperCase()}</span>}
         </span>
         <span className="min-w-0 w-full">
@@ -55,7 +57,7 @@ const Boutiques = () => {
                     </div>
                 ) : (
                     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-x-3 gap-y-5">
-                        {montrePrincipale && <Pastille to="/products" nom="Ramci" sous="Boutique principale" logo="/logo.png" principale />}
+                        {montrePrincipale && <Pastille to="/products" nom="Ramci" sous="Boutique principale" principale />}
                         {liste.map((b) => (
                             <Pastille
                                 key={b._id} to={`/boutique/${b._id}`} nom={b.nom}
