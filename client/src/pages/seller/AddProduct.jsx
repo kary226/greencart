@@ -1022,15 +1022,24 @@ const AddProduct = () => {
                     <Hint>Le prix saisi ici est déjà le prix final client. Aucune commission de 10 % ne sera ajoutée après la saisie. Une variante peut avoir son propre prix final.</Hint>
 
                     <div className="mt-4">
-                        <Field label="Prix d'achat" hint="Donnée interne uniquement ; jamais affichée au client et indépendante du prix de vente.">
+                        <Field label="Prix d'achat" hint="Interne, jamais affiché au client. Pour un article de boutique, c'est le montant reversé au commerçant.">
                             <input
                                 onChange={(e) => setPurchasePrice(e.target.value)}
                                 value={purchasePrice}
                                 type="number"
-                                placeholder="Optionnel"
+                                placeholder={boutiqueId ? 'Requis pour une boutique' : 'Optionnel'}
                                 className={inputClass}
                             />
                         </Field>
+                        {boutiqueId && !(Number(purchasePrice) > 0) && (
+                            <div role="alert" className="mt-2 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+                                <span aria-hidden="true">⚠️</span>
+                                <p>
+                                    <strong>Prix d'achat manquant.</strong> Sans lui, le commerçant sera payé
+                                    sur le prix de vente moins 10 %, soit plus que prévu. Renseignez-le avant d'enregistrer.
+                                </p>
+                            </div>
+                        )}
                     </div>
                 </Section>
 

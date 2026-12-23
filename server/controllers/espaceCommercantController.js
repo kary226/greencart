@@ -277,16 +277,28 @@ export const getMesVentes = async (req, res) => {
 
         const coutsAchat = await chargerCoutsAchat(orders.flatMap((o) => o.items || []));
 
+        // Période optionnelle (YYYY-MM-DD, bornes incluses). Le calendrier
+        // (`jours`) couvre toujours toute la période pour marquer les jours
+        // avec ventes ; la liste, elle, est filtrée.
+        const jourValide = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
+        const du = jourValide(req.query.du);
+        const au = jourValide(req.query.au);
+
         const groupes = new Map();
+        const jours = new Map();
         let quantiteTotale = 0;
         let montantTotal = 0;
 
         for (const order of orders) {
+            const jour = new Date(order.createdAt).toISOString().slice(0, 10);
+            const dansPeriode = (!du || jour >= du) && (!au || jour <= au);
             for (const item of order.items || []) {
                 if (item.boutiqueId?.toString() !== idStr) continue;
                 if (item.availabilityStatus === 'unavailable') continue;
 
                 const quantite = Number(item.quantity) || 0;
+                jours.set(jour, (jours.get(jour) || 0) + quantite);
+                if (!dansPeriode) continue;
                 const montant = reversementLigne(item, coutsAchat.get(item.product?.toString()));
                 const cle = `${item.product}|${item.color || ''}|${item.size || ''}`;
 
@@ -310,7 +322,8 @@ export const getMesVentes = async (req, res) => {
         }
 
         const articles = [...groupes.values()].sort((a, b) => b.quantite - a.quantite);
-        res.json({ success: true, articles, quantiteTotale, montantTotal });
+        const joursListe = [...jours.entries()].map(([jour, quantite]) => ({ jour, quantite }));
+        res.json({ success: true, articles, quantiteTotale, montantTotal, jours: joursListe });
     } catch (error) {
         console.error('Erreur getMesVentes:', error.message);
         res.status(500).json({ success: false, message: error.message });

@@ -2,12 +2,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useAppContext } from '../../context/AppContext';
 import toast from 'react-hot-toast';
-import BoutiqueIndisponible from './BoutiqueIndisponible';
 import StockModal from './StockModal';
+import { Page, Carte, Chargement, GardeBoutique, Pastille, Vide, Bouton, classeChamp } from './ui';
 import { getPresetImageUrl } from '../../utils/cloudinaryImage';
-import {
-    Package, Loader2, Search, ChevronLeft, ChevronRight, X, Boxes, EyeOff, Eye,
-} from 'lucide-react';
+import { Package, Search, X, Boxes, EyeOff, Eye, Loader2 } from 'lucide-react';
 
 // Mes articles — le commerçant voit ce que l'admin a mis en ligne pour sa
 // boutique : photo, nom, catégorie, quantités, variantes. AUCUN prix.
@@ -24,7 +22,8 @@ const quantiteTotale = (p) => (
 
 const Produits = () => {
     const { axios } = useAppContext();
-    const { boutique, boutiqueEnCours, erreurBoutique, rechargerBoutique } = useOutletContext();
+    const ctx = useOutletContext();
+    const { boutique } = ctx;
 
     const [loading, setLoading] = useState(true);
     const [produits, setProduits] = useState([]);
@@ -113,177 +112,128 @@ const Produits = () => {
         }
     };
 
+    const suspendue = boutique?.statut === 'suspendue';
+
     return (
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-            <div className="mb-6">
-                <h1 className="font-display text-2xl font-semibold text-ink-900">Mes articles</h1>
-                <p className="text-sm text-ink-400">{totalItems} article{totalItems > 1 ? 's' : ''} dans votre boutique</p>
-            </div>
+        <GardeBoutique ctx={ctx}>
+            <Page titre="Articles">
+                <p className="-mt-2 mb-4 text-[13px] text-ink-500">
+                    Vendu en magasin ? Baissez la quantité ici.
+                </p>
 
-            {boutique && boutique.statut !== 'suspendue' && (
-                <div className="mb-6 rounded-2xl border border-ink-200 bg-white px-4 py-3 text-sm">
-                    <p className="font-medium text-ink-800">C'est le stock de votre boutique physique</p>
-                    <p className="text-ink-500 mt-0.5">
-                        Les articles sont mis en ligne par RAMCI. Quand vous vendez en magasin, baissez la quantité ici ;
-                        pour un article que vous ne voulez plus proposer, retirez-le de la vente.
-                    </p>
-                </div>
-            )}
-
-            <div className="bg-white rounded-2xl border border-ink-200 p-4 mb-6">
-                <div className="flex flex-col sm:flex-row gap-3">
+                <div className="flex gap-2 mb-4">
                     <div className="relative flex-1">
-                        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
+                        <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400 pointer-events-none" />
                         <input
-                            type="text" placeholder="Rechercher un article..."
-                            value={searchTerm}
+                            type="search" placeholder="Rechercher" value={searchTerm}
                             onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
-                            className="w-full pl-9 pr-3 py-2.5 border border-ink-200 rounded-xl text-sm outline-none focus:border-ramses-500 focus:ring-1 focus:ring-ramses-500"
+                            className={`${classeChamp} pl-10`}
                         />
                     </div>
                     <select
                         value={filterCategory}
                         onChange={(e) => { setFilterCategory(e.target.value); setPage(1); }}
-                        className="px-3 py-2.5 border border-ink-200 rounded-xl text-sm outline-none focus:border-ramses-500 focus:ring-1 focus:ring-ramses-500"
+                        className={`${classeChamp} w-auto max-w-[9.5rem]`}
+                        aria-label="Catégorie"
                     >
-                        <option value="">Toutes les catégories</option>
+                        <option value="">Toutes</option>
                         {categories.map((cat) => <option key={cat._id} value={cat.name}>{cat.name}</option>)}
                     </select>
                     {(searchTerm || filterCategory) && (
-                        <button onClick={clearFilters} className="p-2.5 text-ink-400 hover:text-ink-600 rounded-xl hover:bg-ink-100 transition" aria-label="Effacer les filtres">
+                        <button onClick={clearFilters} className="w-11 h-11 shrink-0 rounded-xl text-ink-400 hover:bg-ink-100 grid place-items-center" aria-label="Effacer les filtres">
                             <X size={18} />
                         </button>
                     )}
                 </div>
-            </div>
 
-            {(loading || boutiqueEnCours) ? (
-                <div className="flex justify-center py-16"><Loader2 className="animate-spin text-ramses-600" size={32} /></div>
-            ) : !boutique ? (
-                <BoutiqueIndisponible erreur={erreurBoutique} onRetry={rechargerBoutique} />
-            ) : produits.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-ink-200 p-14 text-center">
-                    <Package className="mx-auto text-ink-300 mb-3" size={40} />
-                    <h3 className="text-base font-medium text-ink-800">Aucun article</h3>
-                    <p className="text-sm text-ink-400 mt-1">
-                        {searchTerm || filterCategory
-                            ? 'Aucun article ne correspond à votre recherche.'
-                            : "Aucun article n'est encore rattaché à votre boutique."}
-                    </p>
-                    {!searchTerm && !filterCategory && (
-                        <p className="text-xs text-ink-400 mt-2">RAMCI y ajoutera vos articles : ils apparaîtront ici.</p>
-                    )}
-                </div>
-            ) : (
-                <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {produits.map((product) => {
-                            const total = quantiteTotale(product);
-                            const retire = !product.inStock && total > 0;
-                            const rupture = total === 0;
-                            const variantes = product.variants || [];
-
-                            return (
-                                <div
-                                    key={product._id}
-                                    className={`bg-white rounded-2xl border border-ink-200 overflow-hidden flex flex-col ${!product.inStock ? 'opacity-90' : ''}`}
-                                >
-                                    <div className="flex gap-3 p-3">
-                                        <div className="relative w-24 h-24 rounded-xl bg-ink-50 overflow-hidden shrink-0">
-                                            {product.image?.[0] ? (
-                                                <img
-                                                    src={getPresetImageUrl(product.image[0], 'card')}
-                                                    alt={product.name}
-                                                    className={`w-full h-full object-cover ${!product.inStock ? 'grayscale' : ''}`}
-                                                    loading="lazy"
-                                                />
-                                            ) : (
-                                                <div className="w-full h-full flex items-center justify-center text-ink-300"><Package size={26} /></div>
-                                            )}
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-sm font-semibold text-ink-900 line-clamp-2">{product.name}</p>
-                                            <p className="text-xs text-ink-400 mt-0.5 truncate">
-                                                {product.categories?.join(', ') || 'Sans catégorie'}
-                                            </p>
-                                            <span className={`inline-block mt-2 text-[11px] px-2 py-0.5 rounded-full font-medium ${
-                                                retire ? 'bg-ink-100 text-ink-500'
-                                                    : rupture ? 'bg-ramses-100 text-ramses-700'
-                                                    : total <= 5 ? 'bg-warn-50 text-warn-500'
-                                                    : 'bg-ok-50 text-ok-500'
-                                            }`}>
-                                                {retire ? 'Retiré de la vente' : rupture ? 'Rupture' : `${total} en stock`}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    {variantes.length > 0 && (
-                                        <div className="px-3 pb-3 flex flex-wrap gap-1.5">
-                                            {variantes.slice(0, 4).map((v, i) => (
-                                                <span
-                                                    key={`${v.color ?? ''}-${v.size ?? ''}-${i}`}
-                                                    className="inline-flex items-center gap-1.5 text-[11px] text-ink-600 bg-ink-50 border border-ink-100 rounded-full px-2 py-0.5"
-                                                >
-                                                    <span
-                                                        className="w-2.5 h-2.5 rounded-full border border-ink-200 shrink-0"
-                                                        style={{ backgroundColor: v.colorCode || '#000' }}
+                {loading ? <Chargement /> : produits.length === 0 ? (
+                    <Carte>
+                        <Vide
+                            icone={Package}
+                            titre="Aucun article"
+                            texte={searchTerm || filterCategory ? 'Essayez une autre recherche.' : 'RAMCI ajoutera vos articles ici.'}
+                        />
+                    </Carte>
+                ) : (
+                    <>
+                        <p className="text-xs text-ink-400 mb-2">{totalItems} article{totalItems > 1 ? 's' : ''}</p>
+                        <Carte className="divide-y divide-ink-100 overflow-hidden">
+                            {produits.map((product) => {
+                                const total = quantiteTotale(product);
+                                const retire = !product.inStock && total > 0;
+                                const rupture = total === 0;
+                                const variantes = product.variants || [];
+                                return (
+                                    <div key={product._id} className="p-3.5">
+                                        <div className="flex gap-3">
+                                            <div className="w-16 h-16 rounded-xl bg-ink-50 overflow-hidden shrink-0">
+                                                {product.image?.[0] ? (
+                                                    <img
+                                                        src={getPresetImageUrl(product.image[0], 'card')} alt={product.name} loading="lazy"
+                                                        className={`w-full h-full object-cover ${retire ? 'grayscale opacity-70' : ''}`}
                                                     />
-                                                    {[v.color, v.size].filter(Boolean).join(' / ') || 'Standard'}
-                                                    <strong className="text-ink-800">{v.stock ?? 0}</strong>
-                                                </span>
-                                            ))}
-                                            {variantes.length > 4 && (
-                                                <span className="text-[11px] text-ink-400 self-center">+{variantes.length - 4}</span>
-                                            )}
+                                                ) : (
+                                                    <div className="w-full h-full grid place-items-center text-ink-300"><Package size={22} /></div>
+                                                )}
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-sm font-medium leading-snug line-clamp-2">{product.name}</p>
+                                                <div className="mt-1.5">
+                                                    {retire ? <Pastille ton="gris">Retiré</Pastille>
+                                                        : rupture ? <Pastille ton="rouge">Rupture</Pastille>
+                                                        : total <= 5 ? <Pastille ton="warn">{total} en stock</Pastille>
+                                                        : <Pastille ton="ok">{total} en stock</Pastille>}
+                                                </div>
+                                            </div>
                                         </div>
-                                    )}
 
-                                    <div className="mt-auto grid grid-cols-2 gap-2 p-3 pt-0">
-                                        <button
-                                            onClick={() => setProduitStock(product)}
-                                            className="flex items-center justify-center gap-1.5 text-xs font-medium text-white bg-ramses-600 hover:bg-ramses-700 rounded-xl py-2.5 transition"
-                                        >
-                                            <Boxes size={14} /> Quantités
-                                        </button>
-                                        <button
-                                            onClick={() => basculerVente(product)}
-                                            disabled={basculeEnCours === product._id}
-                                            className="flex items-center justify-center gap-1.5 text-xs font-medium text-ink-700 bg-ink-50 hover:bg-ink-100 border border-ink-200 rounded-xl py-2.5 transition disabled:opacity-50"
-                                        >
-                                            {basculeEnCours === product._id ? (
-                                                <Loader2 size={14} className="animate-spin" />
-                                            ) : product.inStock ? (
-                                                <><EyeOff size={14} /> Retirer</>
-                                            ) : (
-                                                <><Eye size={14} /> Remettre en vente</>
-                                            )}
-                                        </button>
+                                        {variantes.length > 1 && (
+                                            <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                                {variantes.slice(0, 5).map((v, i) => (
+                                                    <span key={`${v.color ?? ''}-${v.size ?? ''}-${i}`} className="inline-flex items-center gap-1.5 text-[11px] text-ink-600 bg-ink-50 rounded-full pl-1.5 pr-2 py-0.5">
+                                                        <span className="w-2.5 h-2.5 rounded-full border border-ink-200" style={{ backgroundColor: v.colorCode || '#000' }} />
+                                                        {[v.color, v.size].filter(Boolean).join(' / ') || 'Standard'}
+                                                        <strong className="text-ink-900">{v.stock ?? 0}</strong>
+                                                    </span>
+                                                ))}
+                                                {variantes.length > 5 && <span className="text-[11px] text-ink-400 self-center">+{variantes.length - 5}</span>}
+                                            </div>
+                                        )}
+
+                                        <div className="mt-3 grid grid-cols-2 gap-2">
+                                            <Bouton onClick={() => setProduitStock(product)} disabled={suspendue} className="h-10">
+                                                <Boxes size={15} /> Quantités
+                                            </Bouton>
+                                            <Bouton
+                                                variante="contour" className="h-10"
+                                                onClick={() => basculerVente(product)}
+                                                disabled={suspendue || basculeEnCours === product._id}
+                                            >
+                                                {basculeEnCours === product._id ? <Loader2 size={15} className="animate-spin" />
+                                                    : product.inStock ? <EyeOff size={15} /> : <Eye size={15} />}
+                                                {product.inStock ? 'Retirer' : 'Remettre'}
+                                            </Bouton>
+                                        </div>
                                     </div>
-                                </div>
-                            );
-                        })}
-                    </div>
+                                );
+                            })}
+                        </Carte>
 
-                    {totalPages > 1 && (
-                        <div className="flex items-center justify-between mt-6">
-                            <p className="text-sm text-ink-400">Page {page} sur {totalPages}</p>
-                            <div className="flex gap-1">
-                                <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="p-2 rounded-xl border border-ink-200 hover:bg-ink-50 disabled:opacity-50 transition" aria-label="Page précédente"><ChevronLeft size={18} /></button>
-                                <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="p-2 rounded-xl border border-ink-200 hover:bg-ink-50 disabled:opacity-50 transition" aria-label="Page suivante"><ChevronRight size={18} /></button>
+                        {totalPages > 1 && (
+                            <div className="flex items-center justify-between mt-4">
+                                <Bouton variante="contour" className="h-10" disabled={page === 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Précédent</Bouton>
+                                <span className="text-xs text-ink-400">{page} / {totalPages}</span>
+                                <Bouton variante="contour" className="h-10" disabled={page === totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>Suivant</Bouton>
                             </div>
-                        </div>
-                    )}
-                </>
-            )}
+                        )}
+                    </>
+                )}
 
-            {produitStock && (
-                <StockModal
-                    product={produitStock}
-                    onClose={() => setProduitStock(null)}
-                    onSaved={loadProduits}
-                />
-            )}
-        </div>
+                {produitStock && (
+                    <StockModal product={produitStock} onClose={() => setProduitStock(null)} onSaved={loadProduits} />
+                )}
+            </Page>
+        </GardeBoutique>
     );
 };
 

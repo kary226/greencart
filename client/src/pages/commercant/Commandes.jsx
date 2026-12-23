@@ -3,25 +3,20 @@ import { useOutletContext } from 'react-router-dom';
 import { useAppContext } from '../../context/AppContext';
 import toast from 'react-hot-toast';
 import { getPresetImageUrl } from '../../utils/cloudinaryImage';
-import BoutiqueIndisponible from './BoutiqueIndisponible';
 import { Search, Loader2, ShoppingBag, ChevronDown, PackageCheck } from 'lucide-react';
+import { Page, Carte, Chargement, GardeBoutique, Pastille, Vide, Bouton, Feuille, classeChamp, fcfa } from './ui';
 
 // Badge : mêmes tons que le tableau de bord (statutCommercant côté serveur
 // fournit déjà 'action' / 'attente' / 'succes' / 'neutre'), pour que le
 // même statut se lise pareil partout dans l'espace commerçant.
-const TON_CLASSES = {
-    action: 'bg-ramses-100 text-ramses-700',
-    attente: 'bg-warn-50 text-warn-500',
-    succes: 'bg-ok-50 text-ok-500',
-    neutre: 'bg-ink-100 text-ink-500',
-};
+const TONS = { action: 'rouge', attente: 'warn', succes: 'ok', neutre: 'gris' };
 
 const ONGLETS = [
     { key: 'toutes', label: 'Toutes' },
     { key: 'a_confirmer', label: 'À confirmer' },
     { key: 'en_cours', label: 'En cours' },
     { key: 'livrees', label: 'Livrées' },
-    { key: 'terminees', label: 'Annulées / retournées' },
+    { key: 'terminees', label: 'Annulées' },
 ];
 
 // Regroupe les 6 clés de statut serveur (a_confirmer, confirmee, validee,
@@ -37,117 +32,122 @@ const appartientOnglet = (cle, onglet) => {
 
 const CommandeCard = ({ order, onConfirmer, confirmationEnCours }) => {
     const [ouverte, setOuverte] = useState(false);
-    const ton = TON_CLASSES[order.statut?.ton] || TON_CLASSES.neutre;
+    const [signalement, setSignalement] = useState(false);
+    const [coches, setCoches] = useState([]);
+    const ton = TONS[order.statut?.ton] || 'gris';
     const peutConfirmer = order.statut?.cle === 'a_confirmer';
+    const enCours = confirmationEnCours === order._id;
+    const articles = order.articles || [];
+
+    const basculer = (i) => setCoches((c) => (c.includes(i) ? c.filter((x) => x !== i) : [...c, i]));
+    const envoyerSignalement = async () => {
+        // Le serveur attend les numéros d'articles (à partir de 1).
+        await onConfirmer(order, coches.map((i) => i + 1));
+        setSignalement(false);
+        setCoches([]);
+    };
 
     return (
-        <div className="bg-white rounded-2xl border border-ink-200 overflow-hidden">
+        <Carte className="overflow-hidden">
             <button
-                type="button"
-                onClick={() => setOuverte((o) => !o)}
-                className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-ink-50 transition"
-                aria-expanded={ouverte}
+                type="button" onClick={() => setOuverte((o) => !o)} aria-expanded={ouverte}
+                className="w-full px-4 py-3.5 flex items-center gap-3 text-left hover:bg-ink-50/60 transition"
             >
-                <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink-900">#{order.reference}</p>
-                    <p className="text-xs text-ink-400 mt-0.5">
-                        {new Date(order.dateCommande).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold">#{order.reference}</p>
+                        <Pastille ton={ton}>{order.statut?.libelle || '—'}</Pastille>
+                    </div>
+                    <p className="text-xs text-ink-400 mt-1">
+                        {new Date(order.dateCommande).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
                         {' · '}{order.quantiteTotale} article{order.quantiteTotale > 1 ? 's' : ''}
                     </p>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
-                    {order.montantReverse > 0 && (
-                        <span className="hidden sm:inline text-sm font-bold text-ink-900">
-                            {order.montantReverse.toLocaleString('fr-FR')} FCFA
-                        </span>
-                    )}
-                    <span className={`text-[10px] px-2.5 py-1 rounded-full font-medium whitespace-nowrap ${ton}`}>
-                        {order.statut?.libelle || '—'}
-                    </span>
-                    <ChevronDown size={16} className={`text-ink-400 transition-transform shrink-0 ${ouverte ? 'rotate-180' : ''}`} />
-                </div>
+                {order.montantReverse > 0 && (
+                    <span className="text-sm font-semibold tabular-nums shrink-0">{fcfa(order.montantReverse)}</span>
+                )}
+                <ChevronDown size={16} className={`text-ink-400 transition-transform shrink-0 ${ouverte ? 'rotate-180' : ''}`} />
             </button>
 
             {ouverte && (
-                <div className="border-t border-ink-100 px-5 py-4 grid gap-4">
-                    {order.montantReverse > 0 && (
-                        <p className="text-xs text-ink-500 sm:hidden">
-                            À vous reverser : <strong className="text-ink-800">{order.montantReverse.toLocaleString('fr-FR')} FCFA</strong>
-                        </p>
-                    )}
-                    <ul className="grid gap-2.5">
-                        {(order.articles || []).map((item, idx) => (
+                <div className="border-t border-ink-100 px-4 py-3.5 grid gap-3.5">
+                    <ul className="grid gap-3">
+                        {articles.map((item, idx) => (
                             <li key={idx} className="flex items-center gap-3">
-                                <div className="w-11 h-11 rounded-xl bg-ink-50 border border-ink-100 overflow-hidden shrink-0">
-                                    {item.image && (
-                                        <img
-                                            src={getPresetImageUrl(item.image, 'thumbnail')}
-                                            alt={item.nom || ''}
-                                            className="w-full h-full object-cover"
-                                            loading="lazy"
-                                        />
-                                    )}
-                                </div>
+                                <span className="w-11 h-11 rounded-lg bg-ink-50 overflow-hidden shrink-0">
+                                    {item.image && <img src={getPresetImageUrl(item.image, 'thumbnail')} alt="" className="w-full h-full object-cover" loading="lazy" />}
+                                </span>
                                 <div className="min-w-0 flex-1">
-                                    <p className="text-sm text-ink-800 truncate">{item.nom || 'Produit supprimé'}</p>
-                                    <p className="text-xs text-ink-400">
-                                        Quantité : {item.quantite} · {item.availabilityStatus === 'unavailable' ? 'Indisponible' : item.availabilityStatus === 'available' ? 'Disponible' : 'À vérifier'}
-                                        {(item.couleur || item.taille) && (
-                                            <> · {[item.couleur, item.taille].filter(Boolean).join(' / ')}</>
-                                        )}
+                                    <p className="text-sm truncate">{item.nom || 'Article supprimé'}</p>
+                                    <p className="text-xs text-ink-400 truncate">
+                                        {[item.couleur, item.taille].filter(Boolean).join(' / ') || 'Standard'}
+                                        {item.availabilityStatus === 'unavailable' && ' · Indisponible'}
                                     </p>
                                 </div>
-                                <span className="text-right shrink-0">
-                                    <span className="block text-sm font-semibold text-ink-800">× {item.quantite}</span>
-                                    {item.montantReverse > 0 && (
-                                        <span className="block text-[11px] text-ink-500">
-                                            {item.montantReverse.toLocaleString('fr-FR')} FCFA
-                                        </span>
-                                    )}
-                                </span>
+                                <div className="text-right shrink-0">
+                                    <p className="text-sm font-semibold">× {item.quantite}</p>
+                                    {item.montantReverse > 0 && <p className="text-[11px] text-ink-500 tabular-nums">{fcfa(item.montantReverse)}</p>}
+                                </div>
                             </li>
                         ))}
                     </ul>
 
                     {peutConfirmer && (
                         <div className="grid gap-2">
-                            <button
-                                onClick={() => onConfirmer(order, [])}
-                                disabled={confirmationEnCours === order._id}
-                                className="flex items-center justify-center gap-2 bg-ramses-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-ramses-700 transition disabled:opacity-50"
-                            >
-                                {confirmationEnCours === order._id ? <Loader2 size={16} className="animate-spin" /> : <PackageCheck size={16} />}
-                                Tout est disponible en boutique — mettre de côté
-                            </button>
-                            <button
-                                onClick={() => { const raw = window.prompt('Numéro(s) des articles indisponibles, séparés par des virgules (1,2...)'); if (raw) onConfirmer(order, raw.split(',').map(x => parseInt(x.trim(),10)).filter(Number.isInteger)); }}
-                                disabled={confirmationEnCours === order._id}
-                                className="flex items-center justify-center gap-2 border border-red-200 text-red-600 px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-red-50 transition disabled:opacity-50"
-                            >
-                                Signaler un article indisponible
-                            </button>
+                            <Bouton onClick={() => onConfirmer(order, [])} disabled={enCours}>
+                                {enCours ? <Loader2 size={16} className="animate-spin" /> : <PackageCheck size={16} />}
+                                Tout est disponible
+                            </Bouton>
+                            <Bouton variante="danger" onClick={() => setSignalement(true)} disabled={enCours}>
+                                Un article manque
+                            </Bouton>
                         </div>
                     )}
                     {order.statut?.cle === 'confirmee' && (
-                        <p className="text-xs text-warn-500">Vous avez confirmé — en attente de validation par l'équipe RAMCI.</p>
+                        <p className="text-[13px] text-warn-500">Confirmée. En attente de validation RAMCI.</p>
                     )}
                     {order.statut?.cle === 'retournee' && (
-                        <p className={`text-xs ${order.retourEtat === 'endommage' ? 'text-red-500' : 'text-ok-500'}`}>
-                            {order.retourEtat === 'endommage'
-                                ? "Colis revenu endommagé — le stock n'a pas été réintégré."
-                                : 'Colis revenu en bon état — le stock a été réintégré automatiquement.'}
+                        <p className={`text-[13px] ${order.retourEtat === 'endommage' ? 'text-ramses-700' : 'text-ok-500'}`}>
+                            {order.retourEtat === 'endommage' ? 'Colis revenu endommagé : stock non réintégré.' : 'Colis revenu en bon état : stock réintégré.'}
                             {order.retourNote && <span className="block text-ink-400 mt-0.5">« {order.retourNote} »</span>}
                         </p>
                     )}
                 </div>
             )}
-        </div>
+
+            {signalement && (
+                <Feuille
+                    titre="Quels articles manquent ?" onClose={() => setSignalement(false)}
+                    pied={(
+                        <div className="flex gap-2">
+                            <Bouton variante="doux" onClick={() => setSignalement(false)}>Annuler</Bouton>
+                            <Bouton className="flex-1" disabled={coches.length === 0 || enCours} onClick={envoyerSignalement}>
+                                {enCours && <Loader2 size={16} className="animate-spin" />} Confirmer
+                            </Bouton>
+                        </div>
+                    )}
+                >
+                    <ul className="grid gap-1">
+                        {articles.map((item, idx) => (
+                            <li key={idx}>
+                                <label className="flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-ink-50 cursor-pointer">
+                                    <input type="checkbox" checked={coches.includes(idx)} onChange={() => basculer(idx)} className="w-4 h-4 rounded accent-ramses-600" />
+                                    <span className="flex-1 min-w-0 text-sm truncate">{item.nom || 'Article'}</span>
+                                    <span className="text-xs text-ink-400">× {item.quantite}</span>
+                                </label>
+                            </li>
+                        ))}
+                    </ul>
+                </Feuille>
+            )}
+        </Carte>
     );
 };
 
 const Commandes = () => {
     const { axios } = useAppContext();
-    const { boutique, boutiqueEnCours, erreurBoutique, rechargerBoutique } = useOutletContext();
+    const ctx = useOutletContext();
+    const { boutique } = ctx;
 
     const [loading, setLoading] = useState(true);
     const [orders, setOrders] = useState([]);
@@ -213,87 +213,45 @@ const Commandes = () => {
         return c;
     }, [orders]);
 
-    if (loading || boutiqueEnCours) {
-        return (
-            <div className="flex items-center justify-center py-24">
-                <Loader2 className="animate-spin text-ramses-600" size={32} />
-            </div>
-        );
-    }
-
-    if (!boutique) {
-        return (
-            <div className="py-16 px-4">
-                <BoutiqueIndisponible erreur={erreurBoutique} onRetry={rechargerBoutique} />
-            </div>
-        );
-    }
-
     return (
-        <div className="p-4 sm:p-6 max-w-5xl mx-auto">
-            <header className="mb-5">
-                <h1 className="rs-h1">Commandes</h1>
-                <p className="text-[13px] text-ink-400 mt-1">
-                    Les commandes contenant au moins un article de votre boutique.
-                </p>
-            </header>
+        <GardeBoutique ctx={ctx}>
+            <Page titre="Commandes">
+                <div className="relative mb-3">
+                    <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400 pointer-events-none" />
+                    <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="N° de commande" className={`${classeChamp} pl-10`} />
+                </div>
 
-            <div className="flex flex-col sm:flex-row gap-3 mb-4">
-                <div className="flex gap-1.5 overflow-x-auto rs-scroll">
+                <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-3 rs-scroll">
                     {ONGLETS.map((o) => (
                         <button
-                            key={o.key}
-                            onClick={() => setOnglet(o.key)}
-                            className={`shrink-0 px-3.5 py-2 rounded-xl text-[13px] font-medium transition ${
-                                onglet === o.key ? 'bg-ramses-600 text-white' : 'bg-white border border-ink-200 text-ink-600 hover:bg-ink-50'
+                            key={o.key} onClick={() => { setOnglet(o.key); setNbAffiches(20); }}
+                            className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-medium transition ${
+                                onglet === o.key ? 'bg-ink-900 text-white' : 'bg-white border border-ink-200 text-ink-600'
                             }`}
                         >
-                            {o.label} <span className="opacity-70">({compteurs[o.key]})</span>
+                            {o.label}{compteurs[o.key] > 0 && <span className="opacity-60 ml-1 tabular-nums">{compteurs[o.key]}</span>}
                         </button>
                     ))}
                 </div>
-                <div className="relative sm:ml-auto sm:w-64">
-                    <Search size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-400 pointer-events-none" />
-                    <input
-                        type="text"
-                        value={recherche}
-                        onChange={(e) => setRecherche(e.target.value)}
-                        placeholder="N° commande…"
-                        className="rs-input rs-input--icon-l"
-                    />
-                </div>
-            </div>
 
-            {filtrees.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-ink-200 p-12 text-center">
-                    <ShoppingBag size={28} className="text-ink-300 mx-auto mb-2" />
-                    <p className="text-sm text-ink-400">
-                        {orders.length === 0 ? "Aucune commande pour l'instant." : 'Aucune commande ne correspond à ce filtre.'}
-                    </p>
-                </div>
-            ) : (
-                <>
-                    <div className="grid gap-2.5">
-                        {filtrees.slice(0, nbAffiches).map((order) => (
-                            <CommandeCard
-                                key={order._id}
-                                order={order}
-                                onConfirmer={confirmer}
-                                confirmationEnCours={confirmationEnCours}
-                            />
-                        ))}
-                    </div>
-                    {filtrees.length > nbAffiches && (
-                        <button
-                            onClick={() => setNbAffiches((n) => n + 20)}
-                            className="rs-btn rs-btn--secondary w-full mt-4"
-                        >
-                            Afficher plus ({filtrees.length - nbAffiches} restantes)
-                        </button>
-                    )}
-                </>
-            )}
-        </div>
+                {loading ? <Chargement /> : filtrees.length === 0 ? (
+                    <Carte><Vide icone={ShoppingBag} titre="Aucune commande" texte={orders.length === 0 ? 'Elles apparaîtront ici.' : 'Essayez un autre filtre.'} /></Carte>
+                ) : (
+                    <>
+                        <div className="grid gap-2.5">
+                            {filtrees.slice(0, nbAffiches).map((order) => (
+                                <CommandeCard key={order._id} order={order} onConfirmer={confirmer} confirmationEnCours={confirmationEnCours} />
+                            ))}
+                        </div>
+                        {filtrees.length > nbAffiches && (
+                            <Bouton variante="contour" className="w-full mt-4" onClick={() => setNbAffiches((n) => n + 20)}>
+                                Voir plus ({filtrees.length - nbAffiches})
+                            </Bouton>
+                        )}
+                    </>
+                )}
+            </Page>
+        </GardeBoutique>
     );
 };
 

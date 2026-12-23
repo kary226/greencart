@@ -2,12 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useAppContext } from '../../context/AppContext';
 import toast from 'react-hot-toast';
-import BoutiqueIndisponible from './BoutiqueIndisponible';
-import { Store, Edit, Save, X, Loader2, Camera, Upload, MapPin, ChevronDown } from 'lucide-react';
+import { Edit, Loader2, Camera, Upload, ChevronDown } from 'lucide-react';
+import { Page, Carte, GardeBoutique, Pastille, Bouton, Champ, classeChamp } from './ui';
 
 const Boutique = () => {
     const { axios } = useAppContext();
-    const { boutique, setBoutique, boutiqueEnCours, erreurBoutique, rechargerBoutique } = useOutletContext();
+    const ctx = useOutletContext();
+    const { boutique, setBoutique } = ctx;
 
     const [editing, setEditing] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -79,7 +80,7 @@ const Boutique = () => {
         try {
             const { data } = await axios.patch('/api/boutiques/moi/zones-livraison', { zones });
             if (data.success) {
-                toast.success('Zones de livraison mises à jour');
+                toast.success('Zones enregistrées');
                 setBoutique(data.boutique);
             } else {
                 toast.error(data.message);
@@ -92,18 +93,6 @@ const Boutique = () => {
     };
 
     const zonesCount = zones.length;
-
-    if (boutiqueEnCours) {
-        return <div className="flex justify-center py-24"><Loader2 className="animate-spin text-ramses-600" size={28} /></div>;
-    }
-
-    if (!boutique) {
-        return (
-            <div className="py-16 px-4">
-                <BoutiqueIndisponible erreur={erreurBoutique} onRetry={rechargerBoutique} />
-            </div>
-        );
-    }
 
     const startEditing = () => {
         setNom(boutique.nom || '');
@@ -151,179 +140,97 @@ const Boutique = () => {
     };
 
     return (
-        <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8">
-            <div className="flex items-center justify-between mb-2">
-                <h1 className="font-display text-2xl font-semibold text-ink-900">Ma boutique</h1>
-                {!editing && (
-                    <button onClick={startEditing} className="flex items-center gap-2 bg-ramses-600 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-ramses-700 transition">
-                        <Edit size={15} /> Modifier
-                    </button>
-                )}
-            </div>
-            <p className="text-sm text-ink-500 mb-6">
-                Votre boutique a été créée avec votre compte. À vous de la personnaliser : nom, description,
-                logo et zones de livraison.
-            </p>
-
-            {boutique.statut === 'suspendue' && (
-                <div className="mb-6 bg-ramses-50 border border-ramses-200 rounded-2xl p-4 text-sm">
-                    <p className="font-medium text-red-800">Boutique suspendue par l'administrateur</p>
-                    <p className="text-ramses-700 mt-1">
-                        Vos articles sont retirés du catalogue et la publication est bloquée. Vous pouvez
-                        toujours corriger les informations ci-dessous.
-                        {boutique.motifSuspension ? ` Motif : ${boutique.motifSuspension}` : ''}
-                    </p>
-                </div>
-            )}
-
-            <div className="bg-white rounded-2xl border border-ink-200 overflow-hidden">
-                <div className="p-6 border-b border-ink-50 flex items-center gap-5">
-                    <div className="relative shrink-0">
-                        <div className="w-20 h-20 rounded-2xl bg-ink-50 flex items-center justify-center overflow-hidden">
-                            {(logoPreview || boutique.logo) ? (
-                                <img src={logoPreview || boutique.logo} alt="Logo" className="w-full h-full object-cover" />
-                            ) : (
-                                <Camera size={26} className="text-ink-400" />
-                            )}
-                        </div>
-                        {editing && (
-                            <label className="absolute -bottom-1.5 -right-1.5 bg-ramses-600 text-white p-1.5 rounded-full cursor-pointer hover:bg-ramses-700 transition shadow-sm">
-                                <Upload size={13} />
-                                <input type="file" accept="image/*" onChange={handleLogoChange} className="hidden" />
-                            </label>
-                        )}
-                    </div>
-                    <div>
-                        <h2 className="font-display text-lg font-semibold text-ink-900">{boutique.nom}</h2>
-                        <p className="text-xs text-ink-400 mt-0.5">
-                            {boutique.statut === 'active' ? (
-                                <span className="text-ok-500 font-medium">● Active</span>
-                            ) : (
-                                <span className="text-ramses-600 font-medium">● Suspendue</span>
-                            )}
-                            <span className="mx-1.5">·</span>
-                            Créée le {new Date(boutique.createdAt).toLocaleDateString('fr-FR')}
-                        </p>
-                    </div>
-                </div>
-
-                <form onSubmit={handleSubmit} className="p-6 space-y-4">
-                    <div>
-                        <label className="block text-sm font-medium text-ink-700 mb-1">Nom de la boutique</label>
-                        <input
-                            type="text"
-                            value={editing ? nom : boutique.nom}
-                            onChange={(e) => setNom(e.target.value)}
-                            disabled={!editing}
-                            className={`w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none transition ${
-                                editing ? 'border-ink-200 focus:border-ramses-500 focus:ring-1 focus:ring-ramses-500' : 'border-transparent bg-ink-100 text-ink-600'
-                            }`}
-                            required
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-sm font-medium text-ink-700 mb-1">Description</label>
-                        <textarea
-                            value={editing ? description : (boutique.description || 'Aucune description')}
-                            onChange={(e) => setDescription(e.target.value)}
-                            disabled={!editing}
-                            rows={4}
-                            className={`w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none transition resize-none ${
-                                editing ? 'border-ink-200 focus:border-ramses-500 focus:ring-1 focus:ring-ramses-500' : 'border-transparent bg-ink-100 text-ink-600'
-                            }`}
-                            placeholder="Décrivez votre boutique..."
-                        />
-                    </div>
-
-                    {editing && (
-                        <div className="flex items-center gap-3 pt-2">
-                            <button type="submit" disabled={uploading} className="flex items-center gap-2 bg-ramses-600 text-white px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-ramses-700 transition disabled:opacity-50">
-                                {uploading ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Enregistrer
-                            </button>
-                            <button type="button" onClick={() => setEditing(false)} className="flex items-center gap-2 bg-ink-100 text-ink-600 px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-ink-200 transition">
-                                <X size={16} /> Annuler
-                            </button>
-                        </div>
-                    )}
-                </form>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-ink-200 overflow-hidden mt-6">
-                <div className="p-6 border-b border-ink-50 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                        <MapPin size={18} className="text-ramses-600" />
-                        <div>
-                            <h2 className="font-display text-lg font-semibold text-ink-900">Zones de livraison</h2>
-                            <p className="text-xs text-ink-400">
-                                Les endroits où vous livrez vous-même. Les tarifs de livraison restent fixés par la plateforme.
-                            </p>
-                        </div>
-                    </div>
-                    {zonesCount > 0 && (
-                        <span className="text-xs font-medium text-ramses-700 bg-ink-50 px-2.5 py-1 rounded-full shrink-0">
-                            {zonesCount} zone{zonesCount > 1 ? 's' : ''}
-                        </span>
-                    )}
-                </div>
-
-                <div className="p-4 max-h-80 overflow-y-auto divide-y divide-ink-50">
-                    {cities.length === 0 ? (
-                        <p className="text-sm text-ink-400 px-2 py-4">Aucune ville disponible pour le moment.</p>
-                    ) : cities.map((city) => (
-                        <div key={city._id} className="py-2">
-                            <div className="flex items-center gap-3 px-2">
-                                <input
-                                    type="checkbox"
-                                    checked={isWholeCitySelected(city._id)}
-                                    onChange={() => toggleWholeCity(city._id)}
-                                    className="w-4 h-4 rounded accent-ramses-600"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => toggleCityOpen(city._id)}
-                                    className="flex-1 flex items-center justify-between text-left py-1.5"
-                                >
-                                    <span className="text-sm font-medium text-ink-800">{city.name}</span>
-                                    <ChevronDown size={16} className={`text-ink-400 transition-transform ${openCity === city._id ? 'rotate-180' : ''}`} />
-                                </button>
+        <GardeBoutique ctx={ctx}>
+            {boutique && (
+                <Page
+                    titre="Ma boutique" retour="/commercant/dashboard"
+                    action={!editing && <Bouton variante="contour" className="h-10" onClick={startEditing}><Edit size={15} /> Modifier</Bouton>}
+                >
+                    <Carte className="p-4 mb-3">
+                        <div className="flex items-center gap-4 mb-4">
+                            <div className="relative shrink-0">
+                                <div className="w-16 h-16 rounded-2xl bg-ink-50 grid place-items-center overflow-hidden">
+                                    {(logoPreview || boutique.logo)
+                                        ? <img src={logoPreview || boutique.logo} alt="Logo" className="w-full h-full object-cover" />
+                                        : <Camera size={22} className="text-ink-400" />}
+                                </div>
+                                {editing && (
+                                    <label className="absolute -bottom-1.5 -right-1.5 bg-ramses-600 text-white w-8 h-8 grid place-items-center rounded-full cursor-pointer shadow">
+                                        <Upload size={14} />
+                                        <input type="file" accept="image/*" onChange={handleLogoChange} className="hidden" />
+                                    </label>
+                                )}
                             </div>
+                            <div className="min-w-0">
+                                <p className="font-display text-lg font-semibold truncate">{boutique.nom}</p>
+                                <Pastille ton={boutique.statut === 'active' ? 'ok' : 'rouge'}>{boutique.statut === 'active' ? 'Active' : 'Suspendue'}</Pastille>
+                            </div>
+                        </div>
 
-                            {openCity === city._id && (
-                                <div className="pl-9 pr-2 pb-2 flex flex-wrap gap-2">
-                                    {(communesByCity[city._id] || []).length === 0 ? (
-                                        <p className="text-xs text-ink-400 py-1">Chargement…</p>
-                                    ) : communesByCity[city._id].map((commune) => (
-                                        <button
-                                            type="button"
-                                            key={commune._id}
-                                            onClick={() => toggleCommune(city._id, commune._id)}
-                                            disabled={isWholeCitySelected(city._id)}
-                                            className={`px-3 py-1.5 rounded-full text-xs font-medium border transition disabled:opacity-40 ${
-                                                isCommuneSelected(city._id, commune._id)
-                                                    ? 'bg-ramses-600 border-ramses-600 text-white'
-                                                    : 'bg-white border-ink-200 text-ink-600 hover:border-ramses-400'
-                                            }`}
-                                        >
-                                            {commune.name}
-                                        </button>
-                                    ))}
+                        <form onSubmit={handleSubmit} className="grid gap-3.5">
+                            <Champ label="Nom">
+                                <input type="text" value={editing ? nom : boutique.nom} onChange={(e) => setNom(e.target.value)} disabled={!editing} className={`${classeChamp} disabled:bg-ink-50 disabled:text-ink-600`} required />
+                            </Champ>
+                            <Champ label="Description">
+                                <textarea
+                                    value={editing ? description : (boutique.description || '')}
+                                    onChange={(e) => setDescription(e.target.value)} disabled={!editing} rows={3}
+                                    placeholder={editing ? 'Présentez votre boutique' : 'Aucune description'}
+                                    className={`${classeChamp} h-auto py-3 resize-none disabled:bg-ink-50 disabled:text-ink-600`}
+                                />
+                            </Champ>
+                            {editing && (
+                                <div className="flex gap-2">
+                                    <Bouton variante="doux" type="button" onClick={() => setEditing(false)}>Annuler</Bouton>
+                                    <Bouton type="submit" disabled={uploading} className="flex-1">
+                                        {uploading && <Loader2 size={16} className="animate-spin" />} Enregistrer
+                                    </Bouton>
                                 </div>
                             )}
-                        </div>
-                    ))}
-                </div>
+                        </form>
+                    </Carte>
 
-                <div className="p-4 border-t border-ink-50">
-                    <button
-                        onClick={saveZones}
-                        disabled={savingZones}
-                        className="flex items-center gap-2 bg-ramses-600 text-white px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-ramses-700 transition disabled:opacity-50"
-                    >
-                        {savingZones ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Enregistrer les zones
-                    </button>
-                </div>
-            </div>
-        </div>
+                    <Carte className="overflow-hidden">
+                        <div className="px-4 pt-4 pb-2 flex items-center justify-between">
+                            <h2 className="text-sm font-semibold">Zones de livraison</h2>
+                            {zonesCount > 0 && <Pastille ton="rouge">{zonesCount}</Pastille>}
+                        </div>
+                        <div className="max-h-72 overflow-y-auto divide-y divide-ink-100">
+                            {cities.length === 0 ? (
+                                <p className="text-[13px] text-ink-400 px-4 py-4">Aucune ville disponible.</p>
+                            ) : cities.map((city) => (
+                                <div key={city._id} className="px-4 py-1.5">
+                                    <div className="flex items-center gap-3">
+                                        <input type="checkbox" checked={isWholeCitySelected(city._id)} onChange={() => toggleWholeCity(city._id)} className="w-4 h-4 rounded accent-ramses-600" aria-label={`Toute la ville : ${city.name}`} />
+                                        <button type="button" onClick={() => toggleCityOpen(city._id)} className="flex-1 flex items-center justify-between text-left py-2.5">
+                                            <span className="text-sm">{city.name}</span>
+                                            <ChevronDown size={16} className={`text-ink-400 transition-transform ${openCity === city._id ? 'rotate-180' : ''}`} />
+                                        </button>
+                                    </div>
+                                    {openCity === city._id && (
+                                        <div className="pl-7 pb-2 flex flex-wrap gap-2">
+                                            {(communesByCity[city._id] || []).length === 0 ? (
+                                                <p className="text-xs text-ink-400 py-1">Chargement…</p>
+                                            ) : communesByCity[city._id].map((commune) => (
+                                                <button type="button" key={commune._id} onClick={() => toggleCommune(city._id, commune._id)} disabled={isWholeCitySelected(city._id)}
+                                                    className={`h-8 px-3 rounded-full text-xs font-medium border transition disabled:opacity-40 ${isCommuneSelected(city._id, commune._id) ? 'bg-ramses-600 border-ramses-600 text-white' : 'bg-white border-ink-200 text-ink-600'}`}>
+                                                    {commune.name}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                        <div className="p-4 border-t border-ink-100">
+                            <Bouton onClick={saveZones} disabled={savingZones} className="w-full">
+                                {savingZones && <Loader2 size={16} className="animate-spin" />} Enregistrer les zones
+                            </Bouton>
+                        </div>
+                    </Carte>
+                </Page>
+            )}
+        </GardeBoutique>
     );
 };
 
