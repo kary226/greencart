@@ -15,7 +15,7 @@ const Compteur = ({ valeur, onChange }) => (
         <input
             type="number" inputMode="numeric" min="0" value={valeur}
             onChange={(e) => onChange(e.target.value)}
-            className="w-14 h-10 text-center rounded-xl border border-ink-200 text-sm font-semibold tabular-nums outline-none focus:border-ramses-500 focus:ring-2 focus:ring-ramses-100"
+            className="w-14 h-10 text-center rounded-xl border border-ink-200 text-base sm:text-sm font-semibold tabular-nums outline-none focus:border-ramses-500 focus:ring-2 focus:ring-ramses-100"
         />
         <button type="button" onClick={() => onChange(String((Number(valeur) || 0) + 1))}
             className="w-10 h-10 rounded-xl bg-ink-100 grid place-items-center hover:bg-ink-200 active:scale-95 transition" aria-label="Plus">

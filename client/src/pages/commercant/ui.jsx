@@ -90,7 +90,7 @@ export const Champ = ({ label, aide, children }) => (
 );
 
 export const classeChamp =
-    'w-full h-11 px-3.5 rounded-xl border border-ink-200 bg-white text-sm outline-none transition focus:border-ramses-500 focus:ring-2 focus:ring-ramses-100';
+    'w-full h-11 px-3.5 rounded-xl border border-ink-200 bg-white text-base sm:text-sm outline-none transition focus:border-ramses-500 focus:ring-2 focus:ring-ramses-100';
 
 // Fenêtre : feuille qui monte du bas sur mobile, boîte centrée sur grand écran.
 export const Feuille = ({ titre, sousTitre, onClose, pied, children }) => {
