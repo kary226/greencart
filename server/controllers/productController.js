@@ -198,6 +198,12 @@ export const addProduct = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Boutique introuvable' });
         }
 
+        // Un article de boutique sans prix d'achat serait reversé au commerçant
+        // sur une base de repli (prix de vente - 10 pour cent) : on l'interdit.
+        if (boutiqueId && !(Number(productData.purchasePrice) > 0)) {
+            return res.status(400).json({ success: false, message: "Renseignez le prix d'achat : c'est le montant reversé au commerçant. Sans lui, un article ne peut pas être rattaché à une boutique." });
+        }
+
         // ✅ Anti-doublon : un lien fournisseur déjà utilisé par un produit
         // encore en stock signale probablement qu'on est en train de
         // ré-ajouter le même article. On bloque avant l'upload (inutile de
@@ -774,6 +780,13 @@ export const assignerBoutique = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Boutique introuvable' });
         }
 
+        if (cible && !(Number(product.purchasePrice) > 0)) {
+            return res.status(400).json({
+                success: false,
+                message: "Cet article n'a pas de prix d'achat. Renseignez-le d'abord (Modifier), puis rattachez-le à la boutique.",
+            });
+        }
+
         product.boutiqueId = cible; // null = retour au catalogue principal
         await product.save();
 
@@ -856,6 +869,15 @@ export const updateProduct = async (req, res) => {
                         message: `Ce lien est déjà utilisé par « ${conflit.name} » (SKU ${conflit.sku}), encore en stock (${conflit.stock}). Vérifiez qu'il ne s'agit pas du même article.`,
                     });
                 }
+            }
+        }
+
+        // Même règle qu'à la création (l'admin seulement : le commerçant ne
+        // touche jamais au prix d'achat).
+        if (existingProduct.boutiqueId && req.staffUser?.role !== 'commercant') {
+            const achatEffectif = purchasePrice !== undefined ? purchasePrice : existingProduct.purchasePrice;
+            if (!(Number(achatEffectif) > 0)) {
+                return res.status(400).json({ success: false, message: "Renseignez le prix d'achat : c'est le montant reversé au commerçant. Sans lui, un article ne peut pas être rattaché à une boutique." });
             }
         }
 

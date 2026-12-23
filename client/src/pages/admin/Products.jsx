@@ -7,7 +7,7 @@ import {
     Search, Pencil, Trash2, X, Plus, ImagePlus, Upload, ChevronDown,
     ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight, Loader2,
     Info, Box, Ruler, Palette, AlertTriangle, CheckCircle2, XCircle,
-    Tag, ArrowUp, ArrowDown, Package, Link as LinkIcon, RefreshCw, Archive,
+    Tag, ArrowUp, ArrowDown, Package, Link as LinkIcon, RefreshCw, Archive, Store,
 } from 'lucide-react';
 
 const Products = () => {
@@ -24,6 +24,13 @@ const Products = () => {
     const [sortOrder, setSortOrder] = useState('asc');
 
     const [categoriesList, setCategoriesList] = useState([]);
+
+    // Boutiques : filtre de la liste + correction rapide d'une affectation.
+    const [boutiques, setBoutiques] = useState([]);
+    const [boutiqueFilter, setBoutiqueFilter] = useState('all'); // 'all' | 'none' | id
+    const [produitBoutique, setProduitBoutique] = useState(null);
+    const [cibleBoutique, setCibleBoutique] = useState('');
+    const [affectationEnCours, setAffectationEnCours] = useState(false);
 
     const loadProducts = async () => {
         setLoading(true);
@@ -50,10 +57,51 @@ const Products = () => {
         }
     };
 
+    const fetchBoutiques = async () => {
+        try {
+            const { data } = await axios.get('/api/boutiques/options');
+            if (data.success) setBoutiques(data.boutiques || []);
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
     useEffect(() => {
         loadProducts();
         fetchCategories();
+        fetchBoutiques();
     }, []);
+
+    const nomBoutique = useMemo(() => new Map(boutiques.map(b => [String(b._id), b.nom])), [boutiques]);
+    const idBoutiqueDe = (p) => (p.boutiqueId ? String(p.boutiqueId._id || p.boutiqueId) : null);
+    const comptesBoutiques = useMemo(() => {
+        const m = new Map();
+        products.filter(p => !p.isArchived).forEach(p => {
+            const id = idBoutiqueDe(p);
+            m.set(id || 'none', (m.get(id || 'none') || 0) + 1);
+        });
+        return m;
+    }, [products]);
+
+    const ouvrirAffectation = (p) => { setProduitBoutique(p); setCibleBoutique(idBoutiqueDe(p) || ''); };
+    const enregistrerAffectation = async () => {
+        setAffectationEnCours(true);
+        try {
+            const { data } = await axios.post('/api/product/assign-boutique', { id: produitBoutique._id, boutiqueId: cibleBoutique || null });
+            if (data.success) {
+                toast.success(data.message);
+                setProduitBoutique(null);
+                loadProducts();
+                refreshStorefrontProducts();
+            } else {
+                toast.error(data.message);
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || error.message);
+        } finally {
+            setAffectationEnCours(false);
+        }
+    };
 
     const filteredProducts = useMemo(() => {
         let filtered = [...products];
@@ -64,6 +112,12 @@ const Products = () => {
                 p.name.toLowerCase().includes(q) ||
                 (p.sku || '').toLowerCase().includes(q)
             );
+        }
+
+        if (boutiqueFilter === 'none') {
+            filtered = filtered.filter(p => !idBoutiqueDe(p));
+        } else if (boutiqueFilter !== 'all') {
+            filtered = filtered.filter(p => idBoutiqueDe(p) === boutiqueFilter);
         }
 
         if (selectedCategoryFilter !== 'all') {
@@ -115,7 +169,7 @@ const Products = () => {
         });
 
         return filtered;
-    }, [products, searchTerm, stockFilter, selectedCategoryFilter, sortBy, sortOrder]);
+    }, [products, searchTerm, stockFilter, selectedCategoryFilter, boutiqueFilter, sortBy, sortOrder]);
 
     const totalProducts = filteredProducts.length;
     const totalPages = Math.ceil(totalProducts / itemsPerPage);
@@ -123,7 +177,7 @@ const Products = () => {
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchTerm, stockFilter, selectedCategoryFilter, sortBy, sortOrder]);
+    }, [searchTerm, stockFilter, selectedCategoryFilter, boutiqueFilter, sortBy, sortOrder]);
 
     const activeProducts = products.filter(p => !p.isArchived);
     const stats = {
@@ -261,6 +315,18 @@ const Products = () => {
                         </select>
 
                         <select
+                            value={boutiqueFilter}
+                            onChange={(e) => setBoutiqueFilter(e.target.value)}
+                            className="px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm focus:border-gray-400 outline-none bg-white"
+                        >
+                            <option value="all">Toutes les boutiques</option>
+                            <option value="none">Catalogue principal ({comptesBoutiques.get('none') || 0})</option>
+                            {boutiques.map(b => (
+                                <option key={b._id} value={b._id}>{b.nom} ({comptesBoutiques.get(String(b._id)) || 0})</option>
+                            ))}
+                        </select>
+
+                        <select
                             value={stockFilter}
                             onChange={(e) => setStockFilter(e.target.value)}
                             className="px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm focus:border-gray-400 outline-none bg-white"
@@ -317,6 +383,7 @@ const Products = () => {
                                     <thead>
                                         <tr className="bg-gray-50 border-b border-gray-200">
                                             <th className="px-4 py-3.5 text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Produit</th>
+                                            <th className="px-4 py-3.5 text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Boutique</th>
                                             <th className="px-4 py-3.5 text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Catégorie(s)</th>
                                             <th className="px-4 py-3.5 text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Prix</th>
                                             <th className="px-4 py-3.5 text-left text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Stock</th>
@@ -348,6 +415,20 @@ const Products = () => {
                                                             )}
                                                         </div>
                                                     </div>
+                                                </td>
+                                                <td className="px-4 py-3.5">
+                                                    {idBoutiqueDe(product) ? (
+                                                        <div className="space-y-1">
+                                                            <button onClick={() => setBoutiqueFilter(idBoutiqueDe(product))} title="Voir tous les articles de cette boutique" className="inline-flex items-center gap-1.5 text-xs font-medium bg-red-50 text-red-700 px-2 py-1 rounded-full hover:bg-red-100 transition">
+                                                                <Store size={11} /> {nomBoutique.get(idBoutiqueDe(product)) || 'Boutique'}
+                                                            </button>
+                                                            {!(Number(product.purchasePrice) > 0) && (
+                                                                <span className="block text-[11px] font-medium text-amber-700">Sans prix d'achat</span>
+                                                            )}
+                                                        </div>
+                                                    ) : (
+                                                        <span className="text-xs text-gray-400">Principal</span>
+                                                    )}
                                                 </td>
                                                 <td className="px-4 py-3.5">
                                                     <div className="flex flex-wrap gap-1">
@@ -412,6 +493,11 @@ const Products = () => {
                                                         <Link to={`/admin/products/edit/${product._id}`} className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition">
                                                             <Pencil size={12} /> Modifier
                                                         </Link>
+                                                        {!product.isArchived && (
+                                                            <button onClick={() => ouvrirAffectation(product)} className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition">
+                                                                <Store size={12} /> Boutique
+                                                            </button>
+                                                        )}
                                                         {product.isArchived ? (
                                                             <button onClick={() => handleUnarchive(product._id)} className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 text-green-700 bg-green-50 rounded-lg hover:bg-green-100 transition">
                                                                 <RefreshCw size={12} /> Restaurer
@@ -465,6 +551,39 @@ const Products = () => {
                     </>
                 )}
             </div>
+
+            {produitBoutique && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/40" onClick={() => setProduitBoutique(null)}>
+                    <div className="bg-white rounded-2xl w-full max-w-md p-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+                        <h3 className="font-semibold text-gray-900">Changer de boutique</h3>
+                        <p className="text-sm text-gray-400 mt-0.5 truncate">{produitBoutique.name}</p>
+
+                        <select value={cibleBoutique} onChange={(e) => setCibleBoutique(e.target.value)} className="mt-4 w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm outline-none focus:border-gray-400 bg-white">
+                            <option value="">Catalogue principal (aucune boutique)</option>
+                            {boutiques.map(b => (
+                                <option key={b._id} value={b._id}>{b.nom}{b.statut === 'suspendue' ? ' (suspendue)' : ''}</option>
+                            ))}
+                        </select>
+
+                        {cibleBoutique && !(Number(produitBoutique.purchasePrice) > 0) && (
+                            <p role="alert" className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+                                <strong>Prix d'achat manquant.</strong> Renseignez-le d'abord (Modifier) : c'est le montant reversé au commerçant.
+                            </p>
+                        )}
+
+                        <div className="mt-5 flex gap-2 justify-end">
+                            <button onClick={() => setProduitBoutique(null)} className="px-4 py-2.5 rounded-xl text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 transition">Annuler</button>
+                            <button
+                                onClick={enregistrerAffectation}
+                                disabled={affectationEnCours || (!!cibleBoutique && !(Number(produitBoutique.purchasePrice) > 0))}
+                                className="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-gray-900 hover:opacity-90 transition disabled:opacity-40"
+                            >
+                                {affectationEnCours ? 'Enregistrement…' : 'Enregistrer'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

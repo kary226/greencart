@@ -541,6 +541,14 @@ const AddProduct = () => {
             return;
         }
 
+        // Article de boutique : le prix d'achat est le montant reversé au
+        // commerçant, on ne peut donc pas enregistrer sans lui.
+        if (boutiqueId && !(Number(purchasePrice) > 0)) {
+            toast.error("Renseignez le prix d'achat pour rattacher l'article à une boutique");
+            document.getElementById('prix-achat-alerte')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+
         if (!name.trim()) {
             toast.error('Veuillez entrer un nom de produit');
             return;
@@ -1032,11 +1040,11 @@ const AddProduct = () => {
                             />
                         </Field>
                         {boutiqueId && !(Number(purchasePrice) > 0) && (
-                            <div role="alert" className="mt-2 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+                            <div id="prix-achat-alerte" role="alert" className="mt-2 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
                                 <span aria-hidden="true">⚠️</span>
                                 <p>
-                                    <strong>Prix d'achat manquant.</strong> Sans lui, le commerçant sera payé
-                                    sur le prix de vente moins 10 %, soit plus que prévu. Renseignez-le avant d'enregistrer.
+                                    <strong>Prix d'achat obligatoire.</strong> C'est le montant reversé au commerçant.
+                                    L'article ne peut pas être enregistré dans une boutique sans lui.
                                 </p>
                             </div>
                         )}
@@ -1379,7 +1387,7 @@ const AddProduct = () => {
                     <button
                         type="submit"
                         form="add-product-form"
-                        className="px-6 py-2.5 bg-gray-900 text-white text-sm font-medium rounded-xl hover:opacity-90 transition"
+                        className={`px-6 py-2.5 bg-gray-900 text-white text-sm font-medium rounded-xl transition ${boutiqueId && !(Number(purchasePrice) > 0) ? 'opacity-40' : 'hover:opacity-90'}`}
                     >
                         Publier le produit
                     </button>
