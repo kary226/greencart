@@ -304,6 +304,9 @@ const App = () => {
             </Route>
 
             {/* ─── Commerçant ──────────────────────────────────────────── */}
+            {/* Connexion DANS le périmètre de l'application « RAMCI Boutique » : sans ça, l'appli installée
+                  sortirait de son périmètre (et s'ouvrirait comme le site client) pour se connecter. */}
+            <Route path='/commercant/connexion' element={<StaffLogin />} />
             <Route path='/commercant' element={<CommercantLayout />}>
               <Route path='dashboard' element={<DashboardCommercant />} />
               <Route path='boutique' element={<Boutique />} />

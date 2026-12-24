@@ -1,0 +1,16 @@
+{
+  "name": "RAMCI Boutique",
+  "short_name": "RAMCI Boutique",
+  "description": "Votre espace commerçant RAMCI : commandes, stock et paiements.",
+  "id": "/commercant/",
+  "start_url": "/commercant/dashboard",
+  "scope": "/commercant/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#E31E24",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "/logo.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

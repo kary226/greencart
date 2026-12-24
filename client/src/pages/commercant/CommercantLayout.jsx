@@ -98,7 +98,7 @@ const CommercantLayout = () => {
 
     const deconnexion = async () => {
         try { await axios.get('/api/staff/logout'); } catch { /* best-effort */ }
-        navigate('/staff/login');
+        navigate('/commercant/connexion');
     };
 
     if (authorized === null) {
@@ -109,7 +109,7 @@ const CommercantLayout = () => {
         );
     }
     // L'application installée s'ouvre ici : sans session, on renvoie vers la connexion.
-    if (authorized === false) return <Navigate to="/staff/login" replace />;
+    if (authorized === false) return <Navigate to="/commercant/connexion" replace />;
 
     const pointMenu = MENU.some((m) => parChemin[m.path]);
 
