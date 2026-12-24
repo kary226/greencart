@@ -3,6 +3,7 @@ import Wallet from '../models/Wallet.js';
 import WalletTransaction from '../models/WalletTransaction.js';
 import { journaliser } from './journalService.js';
 import { ouvrirException } from './exceptionApprovalService.js';
+import { notifierStaff, fcfa } from './notificationService.js';
 
 /**
  * WithdrawalService  —  Guide RAMCI §9, §13, §15, §19 cas A, §20
@@ -301,6 +302,20 @@ export const traiterRetrait = async ({ demande, acteur, statut, reference, noteA
         cible: { id: demande._id, libelle: `Demande retrait ${demande._id}` },
         note: `Montant: ${demande.montant}, opérateur: ${demande.operateur}, référence: ${reference || '—'}`,
     });
+
+    if (demande.commercialId && ['payee', 'rejetee', 'en_cours'].includes(statut)) {
+        const textes = {
+            en_cours: ['Virement en cours', `Votre retrait de ${fcfa(demande.montant)} est en cours de virement.`],
+            payee: ['Retrait payé', `${fcfa(demande.montant)} envoyés sur votre compte Mobile Money.`],
+            rejetee: ['Retrait rejeté', `Votre demande de ${fcfa(demande.montant)} a été rejetée. Les fonds sont de retour dans votre portefeuille.`],
+        };
+        await notifierStaff([demande.commercialId], {
+            type: `retrait_${statut}`,
+            titre: textes[statut][0],
+            corps: textes[statut][1],
+            lien: '/commercant/retraits',
+        });
+    }
 
     const messages = {
         en_cours: 'Virement marqué en cours',

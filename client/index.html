@@ -3,7 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" id="lien-manifest" href="/manifest.webmanifest" />
+    <!-- Espace commerçant : application installable à part (« RAMCI Boutique »),
+         qui s'ouvre directement sur le tableau de bord. -->
+    <script>
+      if (location.pathname.indexOf('/commercant') === 0) {
+        document.getElementById('lien-manifest').setAttribute('href', '/manifest-commercant.webmanifest');
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     
     <!-- ✅ GOOGLE SEARCH CONSOLE - VÉRIFICATION -->

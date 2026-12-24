@@ -86,6 +86,7 @@ const Boutique = lazy(() => import('./pages/commercant/Boutique'));
 const Produits = lazy(() => import('./pages/commercant/Produits'));
 const Commandes = lazy(() => import('./pages/commercant/Commandes'));
 const Bannieres = lazy(() => import('./pages/commercant/Bannieres'));
+const Notifications = lazy(() => import('./pages/commercant/Notifications'));
 const Rayons = lazy(() => import('./pages/commercant/Rayons'));
 const Ventes = lazy(() => import('./pages/commercant/Ventes'));
 const Portefeuille = lazy(() => import('./pages/commercant/Portefeuille'));
@@ -307,6 +308,7 @@ const App = () => {
               <Route path='dashboard' element={<DashboardCommercant />} />
               <Route path='boutique' element={<Boutique />} />
               <Route path='rayons' element={<Rayons />} />
+              <Route path='notifications' element={<Notifications />} />
               <Route path='produits' element={<Produits />} />
               <Route path='commandes' element={<Commandes />} />
               <Route path='bannieres' element={<Bannieres />} />

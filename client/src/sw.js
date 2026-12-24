@@ -67,10 +67,22 @@ self.addEventListener('push', (event) => {
     icon: '/logo.png',
     badge: '/logo.png',
     vibrate: [100, 50, 100],
+    // Même type = même notification : évite d'empiler dix alertes identiques.
+    tag: data.tag || undefined,
+    renotify: Boolean(data.tag),
     data: { url: data.url || '/' }
   };
 
-  event.waitUntil(self.registration.showNotification(data.title, options));
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(data.title, options),
+      // Si l'application est ouverte, on la prévient pour rafraîchir la cloche
+      // tout de suite, sans attendre le prochain relevé.
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((pages) => {
+        pages.forEach((page) => page.postMessage({ type: 'push-recu' }));
+      }),
+    ])
+  );
 });
 
 // Clic sur la notification : ouvre (ou ramène au premier plan) l'app sur la bonne page.

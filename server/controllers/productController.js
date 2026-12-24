@@ -12,6 +12,7 @@ import { construireFiltreRecherche } from "../utils/recherche.js";
 import { acteurDepuisRequete } from "../middlewares/authActeur.js";
 import { journaliser, apercuProduit } from "../services/journalService.js";
 import { assainirRiche } from "../utils/assainir.js";
+import { notifierBoutique } from "../services/notificationService.js";
 import {
     normaliserVariantes,
     calculerStockTotal,
@@ -320,6 +321,15 @@ export const addProduct = async (req, res) => {
             boutiqueId,
             apercu: apercuProduit(product),
         });
+
+        if (boutiqueId) {
+            await notifierBoutique(boutiqueId, {
+                type: 'article_ajoute',
+                titre: 'Nouvel article en ligne',
+                corps: `« ${product.name} » a été ajouté à votre boutique.`,
+                lien: '/commercant/produits',
+            });
+        }
 
         // Synchro Airtable — attendue avant de répondre : sur Vercel la fonction
         // peut être arrêtée dès l'envoi de la réponse, ce qui coupait l'envoi
@@ -789,6 +799,15 @@ export const assignerBoutique = async (req, res) => {
 
         product.boutiqueId = cible; // null = retour au catalogue principal
         await product.save();
+
+        if (cible) {
+            await notifierBoutique(cible, {
+                type: 'article_ajoute',
+                titre: 'Nouvel article en ligne',
+                corps: `« ${product.name} » a été ajouté à votre boutique.`,
+                lien: '/commercant/produits',
+            });
+        }
 
         await syncProductToAirtable(product._id);
 

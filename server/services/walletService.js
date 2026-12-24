@@ -4,6 +4,7 @@ import Boutique from '../models/Boutique.js';
 import Product from '../models/Product.js';
 import Setting from '../models/Setting.js';
 import { repartirCommission } from './commissionService.js';
+import { notifierBoutique, fcfa, refCommande } from './notificationService.js';
 
 // [DURCISSEMENT IDEMPOTENCE] Un index unique en base (voir
 // models/WalletTransaction.js) rend un doublon impossible pour
@@ -200,6 +201,13 @@ export const crediterVenteEnAttente = async (order) => {
         await cible.wallet.recalculerSoldes();
         creditees += 1;
         montantTotal += net;
+
+        await notifierBoutique(boutiqueId, {
+            type: 'nouvelle_commande',
+            titre: 'Nouvelle commande',
+            corps: `${data.nombreArticles} article${data.nombreArticles > 1 ? 's' : ''} à confirmer · #${refCommande(order)}`,
+            lien: '/commercant/commandes',
+        });
     }
 
     return { creditees, montantTotal };
@@ -316,6 +324,13 @@ export const libererFonds = async (order) => {
         await cible.wallet.recalculerSoldes();
         liberees += 1;
         montantTotal += montantNet;
+
+        await notifierBoutique(boutiqueId, {
+            type: 'fonds_liberes',
+            titre: 'Fonds disponibles',
+            corps: `${fcfa(montantNet)} peuvent être retirés · #${refCommande(order)}`,
+            lien: '/commercant/portefeuille',
+        });
     }
 
     return { liberees, montantTotal };
@@ -387,6 +402,13 @@ export const annulerVenteEnAttente = async (order) => {
 
         await cible.wallet.recalculerSoldes();
         annulees += 1;
+
+        await notifierBoutique(boutiqueId, {
+            type: 'commande_annulee',
+            titre: 'Commande annulée',
+            corps: `La commande #${refCommande(order)} a été annulée. Gardez vos articles en stock.`,
+            lien: '/commercant/commandes',
+        });
     }
 
     return { annulees };

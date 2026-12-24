@@ -21,6 +21,7 @@ import addressRouter from './routes/addressRoute.js';
 import reviewRouter from './routes/reviewRoute.js';
 import wishlistRouter from './routes/wishlistRoute.js';
 import pushRouter from './routes/pushRoute.js';
+import notificationStaffRouter from './routes/notificationStaffRoute.js';
 import journalRouter from './routes/journalRoute.js';
 import messageColisRouter from './routes/messageColisRoute.js';
 
@@ -126,6 +127,7 @@ app.use('/api/address', addressRouter);
 app.use('/api/review', reviewRouter);
 app.use('/api/wishlist', wishlistRouter);
 app.use('/api/push', pushRouter);
+app.use('/api/notifications', notificationStaffRouter);
 app.use('/api/journal', journalRouter);
 app.use('/api/message-colis', messageColisRouter);
 

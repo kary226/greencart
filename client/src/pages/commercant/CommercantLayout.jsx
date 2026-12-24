@@ -3,9 +3,10 @@ import { NavLink, Navigate, Outlet, useNavigate, Link, useLocation } from 'react
 import { useAppContext } from '../../context/AppContext';
 // Mêmes compteurs que la console : /api/console sert aussi le commerçant.
 import { useCompteurs } from '../../utils/useCompteurs';
+import { useNotificationsStaff } from '../../utils/useNotificationsStaff';
 import {
     Home, Package, ShoppingBag, TrendingUp, Wallet, Store, Banknote, Image as ImageIcon,
-    LogOut, Loader2, AlertTriangle, Tags,
+    LogOut, Loader2, AlertTriangle, Tags, Bell,
 } from 'lucide-react';
 
 // Barre du bas : les 5 écrans de tous les jours.
@@ -40,6 +41,16 @@ const CommercantLayout = () => {
     const menuRef = useRef(null);
 
     const { parChemin } = useCompteurs({ actif: authorized === true });
+    const notifs = useNotificationsStaff({ actif: authorized === true });
+
+    // L'espace commerçant s'installe comme une application à part (« RAMCI Boutique »).
+    useEffect(() => {
+        const lien = document.getElementById('lien-manifest');
+        if (!lien) return undefined;
+        const avant = lien.getAttribute('href');
+        lien.setAttribute('href', '/manifest-commercant.webmanifest');
+        return () => lien.setAttribute('href', avant || '/manifest.webmanifest');
+    }, []);
 
     const chargerBoutique = useCallback(async () => {
         setBoutiqueEnCours(true);
@@ -97,7 +108,8 @@ const CommercantLayout = () => {
             </div>
         );
     }
-    if (authorized === false) return <Navigate to="/" replace />;
+    // L'application installée s'ouvre ici : sans session, on renvoie vers la connexion.
+    if (authorized === false) return <Navigate to="/staff/login" replace />;
 
     const pointMenu = MENU.some((m) => parChemin[m.path]);
 
@@ -116,6 +128,16 @@ const CommercantLayout = () => {
                         </span>
                     </Link>
 
+                    <div className="flex items-center gap-1.5 shrink-0">
+                    <Link to="/commercant/notifications" aria-label={`Notifications${notifs.nonLues ? `, ${notifs.nonLues} non lues` : ''}`}
+                        className="relative w-9 h-9 rounded-full grid place-items-center !text-ink-700 hover:bg-ink-100 transition">
+                        <Bell size={19} />
+                        {notifs.nonLues > 0 && (
+                            <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-ramses-600 !text-white text-[10px] font-semibold grid place-items-center ring-2 ring-white tabular-nums">
+                                {notifs.nonLues > 9 ? '9+' : notifs.nonLues}
+                            </span>
+                        )}
+                    </Link>
                     <div className="relative shrink-0" ref={menuRef}>
                         <button
                             onClick={() => setMenuOuvert((o) => !o)}
@@ -143,6 +165,7 @@ const CommercantLayout = () => {
                             </div>
                         )}
                     </div>
+                    </div>
                 </div>
             </header>
 
@@ -159,7 +182,7 @@ const CommercantLayout = () => {
             )}
 
             <main className="pb-28">
-                <Outlet context={{ moi, boutique, setBoutique, boutiqueEnCours, erreurBoutique, rechargerBoutique: chargerBoutique }} />
+                <Outlet context={{ notifs, moi, boutique, setBoutique, boutiqueEnCours, erreurBoutique, rechargerBoutique: chargerBoutique }} />
             </main>
 
             <nav

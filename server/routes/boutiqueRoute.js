@@ -7,7 +7,6 @@ import { schemaStatutBoutique, schemaAutorisationsBoutique } from '../schemas/in
 import {
     getMaBoutique,
     updateMaBoutique,
-    updateMesZonesLivraison,
     getBoutiqueById,
     listAllBoutiques,
     createBoutiqueForCommercial,
@@ -22,7 +21,7 @@ const boutiqueRouter = express.Router();
 // ✅ Routes COMMERCANT (spécifiques) — DOIVENT être AVANT la route avec :id
 boutiqueRouter.get('/moi', authStaff, requireRole('commercant'), getMaBoutique);
 boutiqueRouter.patch('/moi', authStaff, requireRole('commercant'), upload.single('logo'), updateMaBoutique);
-boutiqueRouter.patch('/moi/zones-livraison', authStaff, requireRole('commercant'), updateMesZonesLivraison);
+// Les zones de livraison ne sont plus modifiables par le commerçant.
 
 // ✅ [PHASE 3 — migration authSeller → RBAC, 23 août 2026] Sélecteur de
 // boutique du formulaire produit. Montée AVANT /:id pour ne pas être

@@ -3,7 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { useAppContext } from '../../context/AppContext';
 import toast from 'react-hot-toast';
 import { getPresetImageUrl } from '../../utils/cloudinaryImage';
-import { ChevronRight, ClipboardCheck, Boxes } from 'lucide-react';
+import { ChevronRight, ClipboardCheck, Boxes, BellRing } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Page, Carte, Chargement, GardeBoutique, Pastille, fcfa, nombre } from './ui';
 
@@ -15,7 +15,7 @@ const STATS_VIDES = { vendus7j: 0, vendus30j: 0, aConfirmer: 0, articlesEnLigne:
 const Dashboard = () => {
     const { axios } = useAppContext();
     const ctx = useOutletContext();
-    const { moi, boutique } = ctx;
+    const { moi, boutique, notifs } = ctx;
 
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState(STATS_VIDES);
@@ -70,6 +70,14 @@ const Dashboard = () => {
                             <span className="inline-flex items-center gap-0.5 font-medium">Retirer <ChevronRight size={16} /></span>
                         </div>
                     </Link>
+
+                    {notifs && notifs.permission !== 'granted' && (
+                        <Link to="/commercant/notifications" className="mb-3 flex items-center gap-3 rounded-2xl bg-white border border-ink-200/80 px-4 py-3.5 !text-ink-900">
+                            <BellRing size={20} className="text-ramses-600 shrink-0" />
+                            <p className="flex-1 text-sm font-medium">Recevoir mes commandes en direct</p>
+                            <ChevronRight size={16} className="text-ink-400" />
+                        </Link>
+                    )}
 
                     {stats.aConfirmer > 0 && (
                         <Link to="/commercant/commandes" className="mb-3 flex items-center gap-3 !text-ink-900 rounded-2xl bg-warn-50 border border-warn-500/25 px-4 py-3.5">
