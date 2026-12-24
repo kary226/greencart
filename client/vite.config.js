@@ -13,67 +13,11 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.js',
       includeAssets: ['favicon.svg', 'logo.png'],
-      manifest: {
-        name: 'RAMCI',
-        short_name: 'RAMCI',
-        description: 'Votre boutique en ligne en Côte d\'Ivoire',
-        theme_color: '#111111',
-        background_color: '#ffffff',
-        display: 'standalone',
-        orientation: 'portrait',
-        scope: '/',
-        start_url: '/',
-        icons: [
-          {
-            src: '/logo.png',
-            sizes: '72x72',
-            type: 'image/png',
-            purpose: 'any maskable'
-          },
-          {
-            src: '/logo.png',
-            sizes: '96x96',
-            type: 'image/png',
-            purpose: 'any maskable'
-          },
-          {
-            src: '/logo.png',
-            sizes: '128x128',
-            type: 'image/png',
-            purpose: 'any maskable'
-          },
-          {
-            src: '/logo.png',
-            sizes: '144x144',
-            type: 'image/png',
-            purpose: 'any maskable'
-          },
-          {
-            src: '/logo.png',
-            sizes: '152x152',
-            type: 'image/png',
-            purpose: 'any maskable'
-          },
-          {
-            src: '/logo.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'any maskable'
-          },
-          {
-            src: '/logo.png',
-            sizes: '384x384',
-            type: 'image/png',
-            purpose: 'any maskable'
-          },
-          {
-            src: '/logo.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any maskable'
-          }
-        ]
-      },
+      // Le manifeste est maintenant un fichier statique (public/manifest.webmanifest) :
+      // le plugin ne doit plus injecter son propre lien <link rel="manifest">, qui
+      // doublonnait celui d'index.html et empêchait l'espace commerçant d'avoir
+      // son propre manifeste (« RAMCI Boutique »).
+      manifest: false,
       injectManifest: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024
       }
