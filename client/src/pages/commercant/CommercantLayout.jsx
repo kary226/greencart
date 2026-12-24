@@ -47,9 +47,15 @@ const CommercantLayout = () => {
     useEffect(() => {
         const lien = document.getElementById('lien-manifest');
         if (!lien) return undefined;
+        const titre = document.getElementById('titre-appli-ios');
         const avant = lien.getAttribute('href');
+        const titreAvant = titre?.getAttribute('content');
         lien.setAttribute('href', '/manifest-commercant.webmanifest');
-        return () => lien.setAttribute('href', avant || '/manifest.webmanifest');
+        titre?.setAttribute('content', 'RAMCI Boutique');
+        return () => {
+            lien.setAttribute('href', avant || '/manifest.webmanifest');
+            titre?.setAttribute('content', titreAvant || 'RAMCI');
+        };
     }, []);
 
     const chargerBoutique = useCallback(async () => {
