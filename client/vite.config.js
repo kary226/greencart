@@ -2,8 +2,22 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig({
+  build: {
+    // Deux pages de démarrage : le site (index.html) et l'espace commerçant
+    // (commercant.html), qui embarquent la même application.
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        commercant: resolve(__dirname, 'commercant.html'),
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),

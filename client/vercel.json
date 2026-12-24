@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/commercant",
+      "destination": "/commercant.html"
+    },
+    {
+      "source": "/commercant/:path*",
+      "destination": "/commercant.html"
+    },
+    {
       "source": "/((?!sitemap.xml|robots.txt|manifest.webmanifest|manifest-commercant.webmanifest).*)",
       "destination": "/"
     }
@@ -8,11 +16,21 @@
   "headers": [
     {
       "source": "/sitemap.xml",
-      "headers": [{ "key": "Content-Type", "value": "application/xml" }]
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/xml"
+        }
+      ]
     },
     {
       "source": "/robots.txt",
-      "headers": [{ "key": "Content-Type", "value": "text/plain" }]
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain"
+        }
+      ]
     },
     {
       "source": "/(.*)",
