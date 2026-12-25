@@ -13,6 +13,7 @@ import {
 import {
     createInvitation,
     listInvitations,
+    annulerInvitation,
     activateAccount,
     staffLogin,
     isStaffAuth,
@@ -55,6 +56,7 @@ staffRouter.get('/logout', staffLogout);
 // ---- Gestion des comptes (admin uniquement) ----
 staffRouter.post('/invitations', authStaff, requirePermission('admin.configure'), valider(schemaInvitation), createInvitation);
 staffRouter.get('/invitations', authStaff, requirePermission('admin.configure'), listInvitations);
+staffRouter.delete('/invitations/:id', authStaff, requirePermission('admin.configure'), annulerInvitation);
 staffRouter.get('/comptes', authStaff, requirePermission('admin.configure'), listStaffAccounts);
 staffRouter.patch('/comptes/:id/statut', authStaff, requirePermission('admin.configure'), valider(schemaStatutStaff), updateStaffStatus);
 staffRouter.patch('/comptes/:id/role', authStaff, requirePermission('admin.configure'), valider(schemaRoleStaff), updateStaffRole);

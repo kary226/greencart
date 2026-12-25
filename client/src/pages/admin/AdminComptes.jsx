@@ -198,6 +198,21 @@ const AdminComptes = () => {
         }
     };
 
+    const handleAnnulerInvitation = async (inv) => {
+        if (!window.confirm(`Annuler l'invitation envoyée à ${inv.email} ? Son lien ne fonctionnera plus. Vous pourrez la renvoyer ensuite.`)) return;
+        try {
+            const { data } = await axios.delete(`/api/staff/invitations/${inv._id}`);
+            if (data.success) {
+                toast.success('Invitation annulée');
+                setInvitations((liste) => liste.filter((i) => i._id !== inv._id));
+            } else {
+                toast.error(data.message);
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || error.message);
+        }
+    };
+
     const handleToggleStatus = async (compte) => {
         const nouveauStatut = compte.statut === 'actif' ? 'suspendu' : 'actif';
         const label = nouveauStatut === 'suspendu' ? 'suspendre' : 'réactiver';
@@ -361,9 +376,17 @@ const AdminComptes = () => {
                                         <p className="font-medium text-ink-800">{inv.email}</p>
                                         <p className="text-xs text-ink-400">{roleLabels[inv.role] || inv.role}</p>
                                     </div>
-                                    <div className="flex items-center gap-1.5 text-xs text-warn-500">
-                                        <Clock size={13} />
-                                        Expire le {new Date(inv.expireA).toLocaleDateString('fr-FR')}
+                                    <div className="flex items-center gap-3">
+                                        <div className="hidden sm:flex items-center gap-1.5 text-xs text-warn-500">
+                                            <Clock size={13} />
+                                            Expire le {new Date(inv.expireA).toLocaleDateString('fr-FR')}
+                                        </div>
+                                        <button
+                                            onClick={() => handleAnnulerInvitation(inv)}
+                                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-ink-200 text-xs font-medium !text-ramses-600 hover:bg-ramses-50"
+                                        >
+                                            <Trash2 size={13} /> Annuler
+                                        </button>
                                     </div>
                                 </div>
                             ))}

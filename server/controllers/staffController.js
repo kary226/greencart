@@ -184,6 +184,36 @@ export const listInvitations = async (req, res) => {
 };
 
 // ------------------------------------------------------------------ //
+// DELETE /api/staff/invitations/:id — Admin uniquement
+// Annule une invitation en attente (lien invalidé), pour pouvoir la
+// renvoyer proprement.
+// ------------------------------------------------------------------ //
+export const annulerInvitation = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!/^[a-f\d]{24}$/i.test(id)) {
+            return res.status(400).json({ success: false, message: 'Identifiant invalide' });
+        }
+        const invitation = await Invitation.findOneAndDelete({ _id: id, utilisee: false });
+        if (!invitation) {
+            return res.status(404).json({ success: false, message: 'Invitation introuvable ou déjà utilisée' });
+        }
+
+        await journaliser({
+            acteur: { id: req.staffUser._id, nom: req.staffUser.nom, role: req.staffUser.role },
+            action: 'staff.invitation',
+            cible: { id: invitation._id, libelle: invitation.email },
+            note: `Invitation annulée (rôle ${invitation.role})`,
+        });
+
+        return res.status(200).json({ success: true, message: 'Invitation annulée' });
+    } catch (error) {
+        console.error('Erreur annulerInvitation:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// ------------------------------------------------------------------ //
 // POST /api/staff/activation/:token — Public
 // ------------------------------------------------------------------ //
 export const activateAccount = async (req, res) => {
