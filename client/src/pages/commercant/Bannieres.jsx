@@ -3,7 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { useAppContext } from '../../context/AppContext';
 import toast from 'react-hot-toast';
 import { getPresetImageUrl } from '../../utils/cloudinaryImage';
-import { Image as ImageIcon, Plus, Trash2, Pencil, Loader2, Upload, Eye, EyeOff } from 'lucide-react';
+import { Image as ImageIcon, Plus, Trash2, Pencil, Loader2, Upload, Eye, EyeOff, ChevronUp, ChevronDown } from 'lucide-react';
 import { Page, Carte, Chargement, GardeBoutique, Pastille, Vide, Bouton, Champ, Feuille, classeChamp } from './ui';
 
 // Bannières de la vitrine : le commerçant annonce sa boutique aux clients.
@@ -147,6 +147,42 @@ const Bannieres = () => {
         }
     };
 
+    // Ordre d'affichage à l'intérieur d'un emplacement (haut, milieu ou bas).
+    const [deplacement, setDeplacement] = useState(false);
+    const zone = (cle) => bannieres
+        .filter((b) => (b.emplacement || 'haut') === cle)
+        .sort((a, b) => (a.ordre || 0) - (b.ordre || 0) || new Date(b.createdAt) - new Date(a.createdAt));
+
+    const deplacer = async (b, sens) => {
+        const liste = zone(b.emplacement || 'haut');
+        const i = liste.findIndex((x) => x._id === b._id);
+        const j = i + sens;
+        if (j < 0 || j >= liste.length) return;
+        [liste[i], liste[j]] = [liste[j], liste[i]];
+        setDeplacement(true);
+        try {
+            // Toute la zone est renumérotée : d'anciennes bannières peuvent
+            // partager le même numéro d'ordre.
+            const reponses = await Promise.all(liste.map((x, ordre) => {
+                const corps = new FormData();
+                corps.append('ordre', String(ordre));
+                return axios.patch(`/api/commercant/bannieres/${x._id}`, corps, {
+                    headers: { 'Content-Type': 'multipart/form-data' },
+                });
+            }));
+            const echec = reponses.find((r) => !r.data.success);
+            if (echec) toast.error(echec.data.message);
+            else setBannieres((toutes) => toutes.map((x) => {
+                const ordre = liste.findIndex((y) => y._id === x._id);
+                return ordre === -1 ? x : { ...x, ordre };
+            }));
+        } catch (error) {
+            toast.error(error.response?.data?.message || error.message);
+        } finally {
+            setDeplacement(false);
+        }
+    };
+
     const supprimer = async (b) => {
         if (!window.confirm('Supprimer cette bannière ?')) return;
         setSuppression(b._id);
@@ -187,7 +223,10 @@ const Bannieres = () => {
                     <Carte><Vide icone={ImageIcon} titre="Aucune bannière" texte="Ajoutez une image pour présenter votre boutique." /></Carte>
                 ) : (
                     <div className="grid gap-3 sm:grid-cols-2">
-                        {bannieres.map((b) => (
+                        {EMPLACEMENTS.flatMap((e) => zone(e.cle)).map((b) => {
+                            const voisines = zone(b.emplacement || 'haut');
+                            const rang = voisines.findIndex((x) => x._id === b._id);
+                            return (
                             <Carte key={b._id} className={`overflow-hidden ${!b.actif ? 'opacity-70' : ''}`}>
                                 <div className="relative aspect-[3/1] bg-ink-50">
                                     <img src={getPresetImageUrl(b.image, 'banner')} alt={b.titre || 'Bannière'} className="w-full h-full object-cover" loading="lazy" />
@@ -200,7 +239,7 @@ const Bannieres = () => {
                                 </div>
                                 <div className="px-3 py-2 flex items-center justify-between gap-2">
                                     <div className="flex items-center gap-1.5">
-                                        <Pastille>{libelleEmplacement(b.emplacement)}</Pastille>
+                                        <Pastille>{libelleEmplacement(b.emplacement)} · {rang + 1}</Pastille>
                                         <Pastille ton={b.actif ? 'ok' : 'gris'}>{b.actif ? 'Visible' : 'Masquée'}</Pastille>
                                     </div>
                                     <div className="flex items-center">
@@ -215,8 +254,19 @@ const Bannieres = () => {
                                         </button>
                                     </div>
                                 </div>
+                                {voisines.length > 1 && (
+                                    <div className="px-3 pb-2 flex items-center gap-2">
+                                        <button onClick={() => deplacer(b, -1)} disabled={suspendue || deplacement || rang === 0} className="flex-1 h-10 rounded-xl border border-ink-200 text-sm text-ink-600 flex items-center justify-center gap-1 disabled:opacity-40">
+                                            <ChevronUp size={16} /> Avant
+                                        </button>
+                                        <button onClick={() => deplacer(b, 1)} disabled={suspendue || deplacement || rang === voisines.length - 1} className="flex-1 h-10 rounded-xl border border-ink-200 text-sm text-ink-600 flex items-center justify-center gap-1 disabled:opacity-40">
+                                            <ChevronDown size={16} /> Après
+                                        </button>
+                                    </div>
+                                )}
                             </Carte>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
 
