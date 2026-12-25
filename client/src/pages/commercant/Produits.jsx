@@ -3,12 +3,13 @@ import { useOutletContext } from 'react-router-dom';
 import { useAppContext } from '../../context/AppContext';
 import toast from 'react-hot-toast';
 import StockModal from './StockModal';
-import { Page, Carte, Chargement, GardeBoutique, Pastille, Vide, Bouton, classeChamp } from './ui';
+import { Page, Carte, Chargement, GardeBoutique, Pastille, Vide, Bouton, classeChamp, fcfa } from './ui';
 import { getPresetImageUrl } from '../../utils/cloudinaryImage';
 import { Package, Search, X, Boxes, EyeOff, Eye, Loader2 } from 'lucide-react';
 
 // Mes articles — le commerçant voit ce que l'admin a mis en ligne pour sa
-// boutique : photo, nom, catégorie, quantités, variantes. AUCUN prix.
+// boutique : photo, nom, catégorie, quantités, variantes, et SON prix (le prix
+// d'achat). Jamais le prix de vente ni la marge RAMCI.
 //
 // Il ne peut faire que deux choses, les deux liées à son stock réel en boutique :
 //   - modifier les quantités (vente en magasin, réassort),
@@ -35,6 +36,17 @@ const Produits = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [filterCategory, setFilterCategory] = useState('');
     const [categories, setCategories] = useState([]);
+    const [prix, setPrix] = useState({});
+
+    useEffect(() => {
+        if (!boutique) return;
+        (async () => {
+            try {
+                const { data } = await axios.get('/api/commercant/prix');
+                if (data.success) setPrix(data.prix || {});
+            } catch (error) { console.error('Erreur chargement prix:', error); }
+        })();
+    }, [axios, boutique]);
 
     const loadProduits = useCallback(async () => {
         if (!boutique) { setLoading(false); return; }
@@ -178,6 +190,13 @@ const Produits = () => {
                                             </div>
                                             <div className="min-w-0 flex-1">
                                                 <p className="text-sm font-medium leading-snug line-clamp-2">{product.name}</p>
+                                                {prix[product._id] !== undefined && (
+                                                    <p className="text-[13px] mt-0.5 text-ink-600">
+                                                        {prix[product._id] > 0
+                                                            ? <>Votre prix : <strong className="text-ink-900 tabular-nums">{fcfa(prix[product._id])}</strong></>
+                                                            : 'Prix non renseigné'}
+                                                    </p>
+                                                )}
                                                 <div className="mt-1.5">
                                                     {retire ? <Pastille ton="gris">Retiré</Pastille>
                                                         : rupture ? <Pastille ton="rouge">Rupture</Pastille>

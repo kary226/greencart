@@ -69,6 +69,26 @@ const stockTotalProduit = (p) => {
     return Number(p.stock) || 0;
 };
 
+// ── GET /api/commercant/prix ──────────────────────────────────────────────
+// Le prix d'achat (ce que RAMCI reverse au commerçant) des articles de SA
+// boutique, et rien d'autre : ni prix de vente, ni marge.
+export const getMesPrix = async (req, res) => {
+    try {
+        const boutiqueId = boutiqueDuCommercant(req);
+        if (!boutiqueId) {
+            return res.status(400).json({ success: false, message: 'Aucune boutique associée à ce compte' });
+        }
+        const produits = await Product.find({ boutiqueId, isArchived: { $ne: true } })
+            .select('purchasePrice')
+            .lean();
+        const prix = Object.fromEntries(produits.map((p) => [String(p._id), Number(p.purchasePrice) || 0]));
+        res.json({ success: true, prix });
+    } catch (error) {
+        console.error('Erreur getMesPrix:', error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
 // ── GET /api/commercant/tableau-de-bord ───────────────────────────────────
 export const getMonTableauDeBord = async (req, res) => {
     try {

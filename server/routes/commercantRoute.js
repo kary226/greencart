@@ -8,6 +8,7 @@ import {
     getMonTableauDeBord,
     getMesCommandes,
     getMesVentes,
+    getMesPrix,
     getMesBannieres,
     addMaBanniere,
     updateMaBanniere,
@@ -31,6 +32,7 @@ commercantRouter.get('/vitrine/:boutiqueId/bannieres', cacheControl(60), publicC
 commercantRouter.get('/tableau-de-bord', authStaff, requireRole('commercant'), getMonTableauDeBord);
 commercantRouter.get('/commandes', authStaff, requireRole('commercant'), getMesCommandes);
 commercantRouter.get('/ventes', authStaff, requireRole('commercant'), getMesVentes);
+commercantRouter.get('/prix', authStaff, requireRole('commercant'), getMesPrix);
 
 commercantRouter.get('/bannieres', authStaff, requireRole('commercant'), getMesBannieres);
 commercantRouter.post(
