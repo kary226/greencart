@@ -49,6 +49,7 @@ import { acteurDepuisStaff, acteurVendeurTechnique, acteurDepuisRequete } from "
 import { crediterClient, rembourserCreditAnnulation, rembourserClientRetour } from '../models/CustomerCredit.js';
 import { sendOrderConfirmationEmail, sendAdminNotificationEmail } from '../configs/email.js';
 import { sendPushToUser } from './pushController.js';
+import { calculerRemboursements, messageIndisponibilite } from '../services/indisponibiliteService.js';
 import { syncManyProductsToAirtable } from '../services/airtableSync.js';
 
 // Messages affichés dans la notification push
@@ -1550,6 +1551,7 @@ export const confirmerCommandeCommercant = async (req, res) => {
         // indisponibilités partielles.
         const now = new Date();
         const newlyUnavailable = [];
+        let rcoinsCredites = 0;
         for (const item of itemsBoutique) {
             if (item.availabilityStatus && item.availabilityStatus !== 'pending') continue;
             item.availabilityStatus = available ? 'available' : 'unavailable';
@@ -1584,30 +1586,28 @@ export const confirmerCommandeCommercant = async (req, res) => {
                 }
             }
 
-            // Le montant client est diminué. Pour une commande déjà payée,
-            // on crée un crédit client interne plutôt qu'un payout automatique.
-            const refund = itemsBoutique
-                .filter(i => i.availabilityStatus === 'unavailable')
-                .reduce((sum, i) => sum + (Number(i.priceAtOrder) || 0) * (Number(i.quantity) || 0), 0);
-            const refundWithTax = Math.floor(refund * 1.02);
-            order.amount = Math.max(0, Number(order.amount || 0) - refundWithTax);
-            order.refundDue = Number(order.refundDue || 0) + refundWithTax;
+            // Le montant client est diminué de ce qu'il a réellement payé.
+            // Commande déjà payée : crédit client interne (RCOINS).
+            const coupon = order.couponApplied
+                ? await Coupon.findOne({ code: order.couponApplied }).lean()
+                : null;
+            const { lignes, montant } = calculerRemboursements(order, newlyUnavailable, coupon);
+            order.amount = Math.max(0, Number(order.amount || 0) - montant);
+            order.refundDue = Number(order.refundDue || 0) + montant;
 
-            if (order.isPaid && refundWithTax > 0) {
-                let credited = 0;
-                for (const item of newlyUnavailable) {
-                    const lineRefund = Math.floor((Number(item.priceAtOrder) || 0) * (Number(item.quantity) || 0) * 1.02);
-                    if (lineRefund <= 0) continue;
+            if (order.isPaid && montant > 0) {
+                for (const { item, montant: aRendre } of lignes) {
+                    if (aRendre <= 0) continue;
                     const ok = await crediterClient({
                         userId: order.userId,
                         orderId: order._id,
                         itemId: item._id,
-                        amount: lineRefund,
+                        amount: aRendre,
                         description: `Article indisponible — commande ${order._id}`
                     });
-                    if (ok) credited += lineRefund;
+                    if (ok) rcoinsCredites += aRendre;
                 }
-                if (credited > 0) order.refundCreditedAt = now;
+                if (rcoinsCredites > 0) order.refundCreditedAt = now;
             }
         }
 
@@ -1633,7 +1633,16 @@ export const confirmerCommandeCommercant = async (req, res) => {
         // [MIGRATION GUICHET UNIQUE] les deux écritures directes de
         // order.status passent désormais par transitionner().
         const acteur = acteurDepuisStaff(req.staffUser);
-        if (allResponded) {
+        const annulee = (order.items || []).every(i => i.availabilityStatus === 'unavailable');
+        if (annulee) {
+            // Transition système : le commerçant n'a pas le droit d'annuler,
+            // c'est l'absence totale d'articles qui le fait.
+            const transition = transitionner({ order, vers: 'Cancelled', acteur, note: 'aucun article disponible', verifierDroits: false });
+            if (!transition.ok) {
+                return res.status(transition.code || 409).json({ success: false, message: transition.message });
+            }
+            await order.save();
+        } else if (allResponded) {
             const transition = transitionner({ order, vers: 'Confirmed', acteur, note: 'toutes les boutiques ont répondu' });
             if (!transition.ok) {
                 return res.status(transition.code || 409).json({ success: false, message: transition.message });
@@ -1652,10 +1661,21 @@ export const confirmerCommandeCommercant = async (req, res) => {
             await order.save();
         }
 
+        if (newlyUnavailable.length) {
+            await sendPushToUser(order.userId, {
+                ...messageIndisponibilite({
+                    noms: newlyUnavailable.map(i => i.name || 'Un article'),
+                    credite: rcoinsCredites,
+                    annulee,
+                }),
+                url: `/my-orders/${order._id}`
+            });
+        }
+
         return res.json({
             success: true,
             message: available ? 'Disponibilité confirmée' : 'Article marqué indisponible',
-            toutesConfirmees: allResponded,
+            toutesConfirmees: allResponded && !annulee,
             status: order.status,
             refundDue: order.refundDue || 0,
         });
@@ -1701,6 +1721,7 @@ export const confirmerDisponibiliteCommercant = async (req, res) => {
         const unavailableSet = new Set(unavailableItemIds.map(String));
         const now = new Date();
         const newlyUnavailable = [];
+        let rcoinsCredites = 0;
         for (const item of itemsBoutique) {
             if (item.availabilityStatus && item.availabilityStatus !== 'pending') continue;
             const id = item._id.toString();
@@ -1732,26 +1753,28 @@ export const confirmerDisponibiliteCommercant = async (req, res) => {
                 }
             }
 
-            const refund = newlyUnavailable.reduce((sum, i) => sum + (Number(i.priceAtOrder) || 0) * (Number(i.quantity) || 0), 0);
-            const refundWithTax = Math.floor(refund * 1.02);
-            order.amount = Math.max(0, Number(order.amount || 0) - refundWithTax);
-            order.refundDue = Number(order.refundDue || 0) + refundWithTax;
+            // Le montant client est diminué de ce qu'il a réellement payé.
+            // Commande déjà payée : crédit client interne (RCOINS).
+            const coupon = order.couponApplied
+                ? await Coupon.findOne({ code: order.couponApplied }).lean()
+                : null;
+            const { lignes, montant } = calculerRemboursements(order, newlyUnavailable, coupon);
+            order.amount = Math.max(0, Number(order.amount || 0) - montant);
+            order.refundDue = Number(order.refundDue || 0) + montant;
 
-            if (order.isPaid && refundWithTax > 0) {
-                let credited = 0;
-                for (const item of newlyUnavailable) {
-                    const lineRefund = Math.floor((Number(item.priceAtOrder) || 0) * (Number(item.quantity) || 0) * 1.02);
-                    if (lineRefund <= 0) continue;
+            if (order.isPaid && montant > 0) {
+                for (const { item, montant: aRendre } of lignes) {
+                    if (aRendre <= 0) continue;
                     const ok = await crediterClient({
                         userId: order.userId,
                         orderId: order._id,
                         itemId: item._id,
-                        amount: lineRefund,
+                        amount: aRendre,
                         description: `Article indisponible — commande ${order._id}`
                     });
-                    if (ok) credited += lineRefund;
+                    if (ok) rcoinsCredites += aRendre;
                 }
-                if (credited > 0) order.refundCreditedAt = now;
+                if (rcoinsCredites > 0) order.refundCreditedAt = now;
             }
         }
 
@@ -1774,7 +1797,16 @@ export const confirmerDisponibiliteCommercant = async (req, res) => {
         // [MIGRATION GUICHET UNIQUE] les deux écritures directes de
         // order.status passent désormais par transitionner().
         const acteurDisponibilite = acteurDepuisStaff(req.staffUser);
-        if (allResponded) {
+        const annulee = (order.items || []).every(i => i.availabilityStatus === 'unavailable');
+        if (annulee) {
+            // Transition système : le commerçant n'a pas le droit d'annuler,
+            // c'est l'absence totale d'articles qui le fait.
+            const transition = transitionner({ order, vers: 'Cancelled', acteur: acteurDisponibilite, note: 'aucun article disponible', verifierDroits: false });
+            if (!transition.ok) {
+                return res.status(transition.code || 409).json({ success: false, message: transition.message });
+            }
+            await order.save();
+        } else if (allResponded) {
             const transition = transitionner({ order, vers: 'Confirmed', acteur: acteurDisponibilite, note: 'toutes les boutiques ont répondu' });
             if (!transition.ok) {
                 return res.status(transition.code || 409).json({ success: false, message: transition.message });
@@ -1790,10 +1822,21 @@ export const confirmerDisponibiliteCommercant = async (req, res) => {
             await order.save();
         }
 
+        if (newlyUnavailable.length) {
+            await sendPushToUser(order.userId, {
+                ...messageIndisponibilite({
+                    noms: newlyUnavailable.map(i => i.name || 'Un article'),
+                    credite: rcoinsCredites,
+                    annulee,
+                }),
+                url: `/my-orders/${order._id}`
+            });
+        }
+
         return res.json({
             success: true,
-            message: allResponded ? 'Disponibilité enregistrée — commande confirmée' : 'Disponibilité enregistrée',
-            toutesConfirmees: allResponded,
+            message: annulee ? 'Aucun article disponible — commande annulée' : allResponded ? 'Disponibilité enregistrée — commande confirmée' : 'Disponibilité enregistrée',
+            toutesConfirmees: allResponded && !annulee,
             status: order.status,
             refundDue: order.refundDue || 0,
         });

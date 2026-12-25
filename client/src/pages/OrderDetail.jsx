@@ -232,6 +232,9 @@ export default function OrderDetail() {
                                 <p className="text-[12px] text-ink-400 mt-0.5">
                                     {[item.color, item.size].filter((v) => v && v !== 'null').join(' | ')}
                                 </p>
+                                {item.availabilityStatus === 'unavailable' && (
+                                    <p className="text-[11px] font-semibold text-red-600 mt-0.5">Indisponible</p>
+                                )}
                                 {item.retourPossible === false && (
                                     <p className="text-[11px] font-semibold text-red-600 mt-0.5">Aucun retour possible</p>
                                 )}
@@ -265,6 +268,12 @@ export default function OrderDetail() {
                                 {deliveryPrice === 0 ? 'Gratuite' : `${deliveryPrice.toLocaleString()} ${currency}`}
                             </span>
                         </div>
+                        {order.refundDue > 0 && (
+                            <div className="flex justify-between text-[13px] text-ink-600">
+                                <span>{order.isPaid ? 'Remboursé en RCOINS (indisponible)' : 'Article indisponible'}</span>
+                                <span className="tabular-nums">− {order.refundDue.toLocaleString()} {currency}</span>
+                            </div>
+                        )}
                         <div className="flex justify-between items-baseline border-t border-ink-100 pt-2.5 mt-1">
                             <span className="text-[15px] font-bold text-ink-900">Total</span>
                             <span className="text-[18px] font-bold" style={{ color: 'var(--color-ramses-600)' }}>
