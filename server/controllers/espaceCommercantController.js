@@ -23,7 +23,7 @@ import { chargerCoutsAchat, reversementLigne } from '../services/walletService.j
 //  uniquement ce qui lui est reversé (le prix d'achat de ses articles).
 // ══════════════════════════════════════════════════════════════════════
 
-const MAX_BANNIERES = 6;
+const MAX_BANNIERES = 15;
 const SEUIL_STOCK_BAS = 5;
 const EMPLACEMENTS = ['haut', 'milieu', 'bas'];
 
