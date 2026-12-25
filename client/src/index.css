@@ -413,3 +413,13 @@ a:hover {
     color: #1A1A1A !important;
   }
 }
+
+/* iPhone / iPad : Safari zoome sur tout champ dont le texte fait moins de
+   16px dès qu'on le sélectionne. On impose 16px, sur iOS uniquement. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}
