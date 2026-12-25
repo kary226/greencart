@@ -20,7 +20,11 @@ const pushActive = () => Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAP
 const envoyerPush = async (ids, { titre, corps, lien, type }) => {
     if (!pushActive() || ids.length === 0) return;
 
-    const abonnements = await PushSubscription.find({ userId: { $in: ids.map(String) } }).lean();
+    const cibles = ids.map(String);
+    // userId : abonnements enregistrés avant l'ajout de staffId.
+    const abonnements = await PushSubscription.find({
+        $or: [{ staffId: { $in: cibles } }, { userId: { $in: cibles } }],
+    }).lean();
     if (!abonnements.length) return;
 
     const charge = JSON.stringify({ title: titre, body: corps, url: lien, tag: type });

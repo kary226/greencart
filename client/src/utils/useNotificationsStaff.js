@@ -28,10 +28,24 @@ export const useNotificationsStaff = ({ actif = true } = {}) => {
     const [abonne, setAbonne] = useState(false);
     const page = useRef(1);
 
+    // Pastille sur l'icône de l'app : suit le nombre de notifications non lues.
+    const compteurRecu = useRef(false);
+    useEffect(() => {
+        if (!compteurRecu.current || !('setAppBadge' in navigator)) return;
+        const maj = nonLues > 0 ? navigator.setAppBadge(nonLues) : navigator.clearAppBadge();
+        maj.catch(() => {});
+    }, [nonLues]);
+
     const relever = useCallback(async () => {
         try {
             const { data } = await axios.get('/api/notifications/compteur');
-            if (data.success) setNonLues(data.nonLues);
+            if (data.success) {
+                compteurRecu.current = true;
+                setNonLues(data.nonLues);
+                // Même valeur qu'avant : l'effet ne se relance pas, or le
+                // service worker a pu poser une pastille entre-temps.
+                if (data.nonLues === 0) navigator.clearAppBadge?.().catch(() => {});
+            }
         } catch { /* silencieux : simple relevé */ }
     }, [axios]);
 

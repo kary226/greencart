@@ -62,12 +62,13 @@ export const abonner = async (req, res) => {
         if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
             return res.status(400).json({ success: false, message: "Données d'abonnement invalides" });
         }
-        // Un même appareil ne peut appartenir qu'à un compte : l'endpoint est unique,
-        // il est donc réattribué si quelqu'un d'autre se connecte sur ce téléphone.
+        // L'endpoint est unique : le compte staff est réattribué si un autre
+        // commerçant se connecte sur ce téléphone. Le compte client (userId)
+        // éventuellement lié au même appareil n'est pas touché.
         await PushSubscription.findOneAndUpdate(
             { endpoint: subscription.endpoint },
             {
-                userId: String(req.staffUser._id),
+                staffId: String(req.staffUser._id),
                 endpoint: subscription.endpoint,
                 keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth },
                 userAgent: req.headers['user-agent'] || '',
@@ -83,7 +84,8 @@ export const abonner = async (req, res) => {
 // POST /api/notifications/essai — envoie une notification de test à soi-même
 export const essai = async (req, res) => {
     try {
-        const appareils = await PushSubscription.countDocuments({ userId: String(req.staffUser._id) });
+        const id = String(req.staffUser._id);
+        const appareils = await PushSubscription.countDocuments({ $or: [{ staffId: id }, { userId: id }] });
         await notifierStaff([req.staffUser._id], {
             type: 'test',
             titre: 'Notifications activées',
@@ -101,7 +103,12 @@ export const desabonner = async (req, res) => {
     try {
         const { endpoint } = req.body || {};
         if (!endpoint) return res.status(400).json({ success: false, message: 'Endpoint manquant' });
-        await PushSubscription.deleteOne({ endpoint, userId: String(req.staffUser._id) });
+        const id = String(req.staffUser._id);
+        // Ancien format : le compte staff était rangé dans userId.
+        await PushSubscription.deleteOne({ endpoint, userId: id });
+        await PushSubscription.updateOne({ endpoint, staffId: id }, { $set: { staffId: null } });
+        // Plus aucun compte lié : l'abonnement ne sert plus à rien.
+        await PushSubscription.deleteOne({ endpoint, userId: null, staffId: null });
         res.json({ success: true });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });

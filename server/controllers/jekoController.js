@@ -16,6 +16,7 @@ import { sendOrderConfirmationEmail, sendAdminNotificationEmail } from '../confi
 // [MIGRATION GUICHET UNIQUE] le webhook de paiement est justement l'endroit
 // le plus sensible à laisser hors du contrôle central : il touche à
 // l'argent réel et déclenche la commande sans aucun humain dans la boucle.
+import { notifierBoutique, refCommande } from '../services/notificationService.js';
 import { transitionner, transitionnerAtomique } from '../services/orderWorkflowService.js';
 
 // Même fenêtre que côté GeniusPay historiquement — 5 minutes.
@@ -124,6 +125,23 @@ export const confirmerCommandePayee = async (order, { reference, providerField }
         await order.save();
     }
     console.log(`✅ Commande ${order._id} marquée comme payée`);
+
+    // Prévenir chaque boutique concernée dès le paiement : c'est à ce moment
+    // qu'elle doit confirmer la disponibilité de ses articles.
+    const articlesParBoutique = new Map();
+    for (const item of order.items || []) {
+        if (!item.boutiqueId) continue;
+        const cle = String(item.boutiqueId);
+        articlesParBoutique.set(cle, (articlesParBoutique.get(cle) || 0) + (Number(item.quantity) || 1));
+    }
+    await Promise.all([...articlesParBoutique].map(([boutiqueId, nombre]) =>
+        notifierBoutique(boutiqueId, {
+            type: 'nouvelle_commande',
+            titre: 'Nouvelle commande',
+            corps: `${nombre} article${nombre > 1 ? 's' : ''} à confirmer · #${refCommande(order)}`,
+            lien: '/commercant/commandes',
+        })
+    ));
 
     const ProductModel = mongoose.model('product');
     const productIds = [...new Set(order.items.map(item => item.product.toString()))];

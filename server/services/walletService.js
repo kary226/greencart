@@ -204,8 +204,8 @@ export const crediterVenteEnAttente = async (order) => {
 
         await notifierBoutique(boutiqueId, {
             type: 'nouvelle_commande',
-            titre: 'Nouvelle commande',
-            corps: `${data.nombreArticles} article${data.nombreArticles > 1 ? 's' : ''} à confirmer · #${refCommande(order)}`,
+            titre: 'Vente enregistrée',
+            corps: `${fcfa(net)} en attente · commande #${refCommande(order)}`,
             lien: '/commercant/commandes',
         });
     }

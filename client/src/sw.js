@@ -76,6 +76,11 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     Promise.all([
       self.registration.showNotification(data.title, options),
+      // Pastille sur l'icône de l'app installée. Réservée aux notifications
+      // commerçant (les seules avec un « tag »), que l'app sait effacer.
+      data.tag && self.navigator.setAppBadge
+        ? self.navigator.setAppBadge().catch(() => {})
+        : null,
       // Si l'application est ouverte, on la prévient pour rafraîchir la cloche
       // tout de suite, sans attendre le prochain relevé.
       self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((pages) => {
