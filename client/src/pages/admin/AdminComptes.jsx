@@ -177,7 +177,13 @@ const AdminComptes = () => {
                 role: inviteRole
             });
             if (data.success) {
-                toast.success('Invitation envoyée avec succès');
+                if (data.emailEnvoye === false && data.lienSecours) {
+                    try { await navigator.clipboard.writeText(data.lienSecours); } catch { /* copie impossible */ }
+                    window.prompt("L'email n'a pas pu partir (vérifiez la configuration SMTP). Voici le lien d'activation à envoyer vous-même (valable 48 h) :", data.lienSecours);
+                    toast.error("Email non envoyé — lien à transmettre à la main");
+                } else {
+                    toast.success('Invitation envoyée avec succès');
+                }
                 setInviteEmail('');
                 setInviteRole('commercant');
                 setShowInviteForm(false);

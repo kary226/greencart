@@ -33,6 +33,7 @@ import PageLoader from './components/PageLoader';
 
 const SuperAdminLayout = lazy(() => import('./components/SuperAdminLayout'));
 const StaffLogin = lazy(() => import('./pages/staff/StaffLogin'));
+const StaffActivation = lazy(() => import('./pages/staff/StaffActivation'));
 
 // Pages admin unifiées (Phase 3)
 const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
@@ -241,6 +242,7 @@ const App = () => {
 
             {/* ─── [PHASE 3 + 4 + 5 + 6] SUPER ADMIN ──────────────────── */}
             <Route path='/staff/login' element={<StaffLogin />} />
+            <Route path='/staff/activation/:token' element={<StaffActivation />} />
             <Route path='/admin' element={<SuperAdminLayout />}>
               {/* [RAMCI §14] La console est la page d'accueil : on arrive sur
                   « ce qu'il y a à faire », pas sur des chiffres. Le tableau

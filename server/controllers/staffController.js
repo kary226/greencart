@@ -130,7 +130,9 @@ export const createInvitation = async (req, res) => {
             creePar: req.staffUser._id,
         });
 
-        await sendStaffInvitationEmail(emailNormalise, token, role);
+        const emailEnvoye = await sendStaffInvitationEmail(emailNormalise, token, role);
+        // Lien de secours : renvoyé à l'admin seulement si l'email n'est pas parti.
+        const lienSecours = emailEnvoye ? undefined : `${process.env.FRONTEND_URL || 'https://www.ramci.ci'}/staff/activation/${token}`;
 
         // [PHASE 0] Journalisation
         await journaliser({
@@ -149,7 +151,9 @@ export const createInvitation = async (req, res) => {
 
         return res.status(201).json({
             success: true,
-            message: 'Invitation envoyée',
+            message: emailEnvoye ? 'Invitation envoyée' : "Invitation créée, mais l'email n'a pas pu partir",
+            emailEnvoye,
+            lienSecours,
             invitation: {
                 _id: invitation._id,
                 email: invitation.email,
