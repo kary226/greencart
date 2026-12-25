@@ -16,6 +16,7 @@ import { sendOrderConfirmationEmail, sendAdminNotificationEmail } from '../confi
 // [MIGRATION GUICHET UNIQUE] le webhook de paiement est justement l'endroit
 // le plus sensible à laisser hors du contrôle central : il touche à
 // l'argent réel et déclenche la commande sans aucun humain dans la boucle.
+import { stockSuffisant } from '../services/indisponibiliteService.js';
 import { notifierBoutique, refCommande } from '../services/notificationService.js';
 import { transitionner, transitionnerAtomique } from '../services/orderWorkflowService.js';
 
@@ -343,6 +344,15 @@ export const initiateJeko = async (req, res) => {
             const quantity = Number(item.quantity);
             if (!Number.isInteger(quantity) || quantity <= 0) {
                 return res.json({ success: false, message: "Quantité invalide" });
+            }
+
+            // Quantité demandée pour ce même article, toutes lignes confondues.
+            const dejaDemandee = formattedItems
+                .filter(f => String(f.product) === String(item.product)
+                    && f.color === (item.selectedColor || null) && f.size === (item.selectedSize || null))
+                .reduce((n, f) => n + f.quantity, 0);
+            if (!stockSuffisant(product, item.selectedColor || null, item.selectedSize || null, dejaDemandee + quantity)) {
+                return res.json({ success: false, message: `Stock insuffisant pour "${product.name}"` });
             }
 
             amount += priceAtOrder * quantity;

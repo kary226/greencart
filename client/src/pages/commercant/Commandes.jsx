@@ -34,6 +34,8 @@ const CommandeCard = ({ order, onConfirmer, confirmationEnCours }) => {
     const [ouverte, setOuverte] = useState(false);
     const [signalement, setSignalement] = useState(false);
     const [coches, setCoches] = useState([]);
+    // Quantité disponible par article coché (0 = aucun).
+    const [dispo, setDispo] = useState({});
     const ton = TONS[order.statut?.ton] || 'gris';
     const peutConfirmer = order.statut?.cle === 'a_confirmer';
     const enCours = confirmationEnCours === order._id;
@@ -42,9 +44,14 @@ const CommandeCard = ({ order, onConfirmer, confirmationEnCours }) => {
     const basculer = (i) => setCoches((c) => (c.includes(i) ? c.filter((x) => x !== i) : [...c, i]));
     const envoyerSignalement = async () => {
         // Le serveur attend les numéros d'articles (à partir de 1).
-        await onConfirmer(order, coches.map((i) => i + 1));
+        const partielles = {};
+        coches.forEach((i) => {
+            if (dispo[i] > 0) partielles[String(articles[i].itemId)] = dispo[i];
+        });
+        await onConfirmer(order, coches.map((i) => i + 1), partielles);
         setSignalement(false);
         setCoches([]);
+        setDispo({});
     };
 
     return (
@@ -135,6 +142,20 @@ const CommandeCard = ({ order, onConfirmer, confirmationEnCours }) => {
                                     <span className="flex-1 min-w-0 text-sm truncate">{item.nom || 'Article'}</span>
                                     <span className="text-xs text-ink-400">× {item.quantite}</span>
                                 </label>
+                                {coches.includes(idx) && item.quantite > 1 && (
+                                    <label className="flex items-center justify-between gap-3 pl-9 pr-2 pb-2 text-[13px] text-ink-600">
+                                        Combien en avez-vous ?
+                                        <select
+                                            value={dispo[idx] || 0}
+                                            onChange={(e) => setDispo((d) => ({ ...d, [idx]: Number(e.target.value) }))}
+                                            className="rounded-lg border border-ink-100 px-3 py-1.5"
+                                        >
+                                            {Array.from({ length: item.quantite }, (_, n) => (
+                                                <option key={n} value={n}>{n} sur {item.quantite}</option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                )}
                             </li>
                         ))}
                     </ul>
@@ -177,7 +198,7 @@ const Commandes = () => {
         charger();
     }, [axios, boutique]);
 
-    const confirmer = async (order, indisponibles = []) => {
+    const confirmer = async (order, indisponibles = [], quantitesDisponibles = {}) => {
         setConfirmationEnCours(order._id);
         try {
             const ids = (order.articles || []).map(a => String(a.itemId));
@@ -185,6 +206,7 @@ const Commandes = () => {
             const available = ids.filter(id => !unavailable.includes(id));
             const { data } = await axios.post('/api/order/commercant/disponibilite', {
                 orderId: order._id, availableItemIds: available, unavailableItemIds: unavailable,
+                quantitesDisponibles,
                 reason: unavailable.length ? 'Article déclaré indisponible par le commerçant' : ''
             });
             if (data.success) { toast.success(data.message); charger(); } else toast.error(data.message);

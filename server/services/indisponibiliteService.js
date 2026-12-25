@@ -53,3 +53,41 @@ export const messageIndisponibilite = ({ noms, credite, annulee }) => {
             body: `${noms.join(', ')} : indisponible.${rcoins} Le reste de votre commande suit son cours.`,
         };
 };
+
+/**
+ * Disponibilité partielle : « j'en ai 2 sur 3 ». La ligne est coupée en deux :
+ * l'originale garde la quantité disponible, une nouvelle porte le manquant.
+ * Tout le reste (collecte, portefeuille, remboursement) travaille par ligne et
+ * n'a donc rien à savoir de ce découpage.
+ *
+ * Retourne la nouvelle ligne (quantité manquante), ou null s'il n'y a rien à
+ * couper. Seule une ligne encore en attente peut l'être.
+ */
+export const separerQuantiteManquante = (order, item, disponible) => {
+    const commandee = Number(item.quantity);
+    const dispo = Number(disponible);
+    if (item.availabilityStatus && item.availabilityStatus !== 'pending') return null;
+    if (!Number.isInteger(dispo) || dispo <= 0 || dispo >= commandee) return null;
+
+    const copie = typeof item.toObject === 'function' ? item.toObject() : { ...item };
+    delete copie._id;
+    item.quantity = dispo;
+    order.items.push({ ...copie, quantity: commandee - dispo });
+    return order.items[order.items.length - 1];
+};
+
+/**
+ * Le stock permet-il cette quantité ? Un stock à 0 partout signifie « non
+ * suivi » tant que l'article reste marqué en vente : on ne bloque pas.
+ */
+export const stockSuffisant = (product, couleur, taille, quantite) => {
+    if (product.inStock === false) return false;
+    if (product.variants?.length) {
+        if (!product.variants.some((v) => Number(v.stock) > 0)) return true;
+        const variante = product.variants.find((v) =>
+            (couleur == null ? v.color == null : v.color === couleur) &&
+            (taille == null ? v.size == null : v.size === taille));
+        return !variante || quantite <= Number(variante.stock || 0);
+    }
+    return !(Number(product.stock) > 0) || quantite <= Number(product.stock);
+};

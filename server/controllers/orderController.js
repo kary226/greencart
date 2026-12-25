@@ -49,7 +49,7 @@ import { acteurDepuisStaff, acteurVendeurTechnique, acteurDepuisRequete } from "
 import { crediterClient, rembourserCreditAnnulation, rembourserClientRetour } from '../models/CustomerCredit.js';
 import { sendOrderConfirmationEmail, sendAdminNotificationEmail } from '../configs/email.js';
 import { sendPushToUser } from './pushController.js';
-import { calculerRemboursements, messageIndisponibilite } from '../services/indisponibiliteService.js';
+import { calculerRemboursements, messageIndisponibilite, separerQuantiteManquante } from '../services/indisponibiliteService.js';
 import { syncManyProductsToAirtable } from '../services/airtableSync.js';
 
 // Messages affichés dans la notification push
@@ -1698,7 +1698,7 @@ export const confirmerCommandeCommercant = async (req, res) => {
 // unique pour toute la boutique.
 export const confirmerDisponibiliteCommercant = async (req, res) => {
     try {
-        const { orderId, availableItemIds = [], unavailableItemIds = [], reason = '' } = req.body;
+        const { orderId, availableItemIds = [], unavailableItemIds = [], quantitesDisponibles = {}, reason = '' } = req.body;
         const boutiqueId = req.staffUser.boutiqueId;
 
         if (!boutiqueId) {
@@ -1722,6 +1722,22 @@ export const confirmerDisponibiliteCommercant = async (req, res) => {
         const now = new Date();
         const newlyUnavailable = [];
         let rcoinsCredites = 0;
+        const nomsIndisponibles = [];
+
+        // Disponibilité partielle (« 2 sur 3 ») : la quantité manquante devient
+        // une ligne à part, déclarée indisponible.
+        for (const item of [...itemsBoutique]) {
+            const id = item._id.toString();
+            const commandee = item.quantity;
+            const manquant = separerQuantiteManquante(order, item, quantitesDisponibles?.[id]);
+            if (!manquant) continue;
+            unavailableSet.delete(id);
+            availableItemIds.push(id);
+            unavailableSet.add(manquant._id.toString());
+            itemsBoutique.push(manquant);
+            nomsIndisponibles.push(`${item.name || 'Un article'} (${manquant.quantity} sur ${commandee})`);
+        }
+
         for (const item of itemsBoutique) {
             if (item.availabilityStatus && item.availabilityStatus !== 'pending') continue;
             const id = item._id.toString();
@@ -1732,27 +1748,8 @@ export const confirmerDisponibiliteCommercant = async (req, res) => {
         }
 
         if (newlyUnavailable.length) {
-            const products = await Product.find({ _id: { $in: newlyUnavailable.map(i => i.product) } });
-            for (const item of newlyUnavailable) {
-                const product = products.find(p => p._id.toString() === item.product.toString());
-                if (!product) continue;
-                if (product.variants?.length) {
-                    const variant = product.variants.find(v =>
-                        (item.color == null ? v.color == null : v.color === item.color) &&
-                        (item.size == null ? v.size == null : v.size === item.size)
-                    );
-                    if (variant) {
-                        variant.stock = Number(variant.stock || 0) + Number(item.quantity || 0);
-                        product.inStock = product.variants.some(v => Number(v.stock || 0) > 0);
-                        await product.save();
-                    }
-                } else if (product.stock !== null && product.stock !== undefined) {
-                    product.stock = Number(product.stock || 0) + Number(item.quantity || 0);
-                    product.inStock = product.stock > 0;
-                    await product.save();
-                }
-            }
-
+            // Pas de remise en stock : la boutique n'a pas ces unités, les
+            // réafficher ferait vendre un article qui n'existe pas.
             // Le montant client est diminué de ce qu'il a réellement payé.
             // Commande déjà payée : crédit client interne (RCOINS).
             const coupon = order.couponApplied
@@ -1825,7 +1822,9 @@ export const confirmerDisponibiliteCommercant = async (req, res) => {
         if (newlyUnavailable.length) {
             await sendPushToUser(order.userId, {
                 ...messageIndisponibilite({
-                    noms: newlyUnavailable.map(i => i.name || 'Un article'),
+                    noms: nomsIndisponibles.length === newlyUnavailable.length
+                        ? nomsIndisponibles
+                        : newlyUnavailable.map(i => i.name || 'Un article'),
                     credite: rcoinsCredites,
                     annulee,
                 }),
